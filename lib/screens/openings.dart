@@ -143,7 +143,7 @@ class _LineTrainerScreenState extends State<LineTrainerScreen> {
       setState(() {
         positions.add(positions.last.play(mv));
         idx++;
-        message = '${ruSan(m.san)}: ${m.why}';
+        message = m.why.isEmpty ? 'Соперник: ${ruSan(m.san)}' : '${ruSan(m.san)}: ${m.why}';
         msgColor = Palette.dim;
       });
       if (done) _finish();

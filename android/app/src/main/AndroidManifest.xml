@@ -2,7 +2,6 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="GMSigma"
-        android:extractNativeLibs="true"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
