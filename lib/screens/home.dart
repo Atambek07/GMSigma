@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../store.dart';
 import '../ui.dart';
+import 'lessons.dart';
 import 'openings.dart';
 import 'play.dart';
 import 'puzzles.dart';
@@ -47,6 +48,10 @@ class HomeScreen extends StatelessWidget {
             ListTile(
               title: const Text('Дебюты'),
               onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const OpeningsScreen())),
+            ),
+            ListTile(
+              title: const Text('Уроки'),
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LessonsScreen())),
             ),
           ],
         ),
