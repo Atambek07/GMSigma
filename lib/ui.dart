@@ -114,11 +114,12 @@ class MoveStrip extends StatelessWidget {
       height: 40,
       child: ListView.builder(
         scrollDirection: Axis.horizontal,
-        reverse: false,
+        // reverse: лента сразу показывает последние ходы без своего ScrollController.
+        reverse: true,
         padding: const EdgeInsets.symmetric(horizontal: 8),
         itemCount: labels.length,
-        controller: ScrollController(initialScrollOffset: labels.length * 60.0),
-        itemBuilder: (context, i) {
+        itemBuilder: (context, j) {
+          final i = labels.length - 1 - j;
           final ply = startPly + i;
           final num = ply.isEven ? '${ply ~/ 2 + 1}. ' : (i == 0 ? '${ply ~/ 2 + 1}... ' : '');
           return InkWell(
