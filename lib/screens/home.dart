@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../store.dart';
 import '../ui.dart';
+import 'openings.dart';
 import 'play.dart';
 
 class HomeScreen extends StatelessWidget {
@@ -28,6 +29,15 @@ class HomeScreen extends StatelessWidget {
             FilledButton(
               onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PlaySetupScreen())),
               child: const Text('Играть', style: TextStyle(fontSize: 20)),
+            ),
+            ListTile(
+              title: const Text('10 минут повторения дебютов'),
+              subtitle: Text('К повторению: ${store.dueCards().length}'),
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ReviewSessionScreen())),
+            ),
+            ListTile(
+              title: const Text('Дебюты'),
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const OpeningsScreen())),
             ),
           ],
         ),

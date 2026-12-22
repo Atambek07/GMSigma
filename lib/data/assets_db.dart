@@ -1,0 +1,57 @@
+import 'package:flutter/services.dart';
+
+import '../logic.dart';
+
+class OpeningName {
+  final String eco;
+  final String name;
+  final List<String> sans;
+  const OpeningName(this.eco, this.name, this.sans);
+}
+
+/// Каталог дебютов lichess-org/chess-openings (CC0) и подборка задач Lichess (CC0) из assets.
+class AssetsDb {
+  AssetsDb._();
+  static final AssetsDb instance = AssetsDb._();
+
+  List<OpeningName> openings = [];
+  final Map<String, OpeningName> _bySans = {};
+  List<PuzzleItem> puzzles = [];
+  Future<void>? _loading;
+
+  Future<void> load() => _loading ??= _load();
+
+  Future<void> _load() async {
+    final tsv = await rootBundle.loadString('assets/data/openings.tsv');
+    loadOpenings(tsv);
+    final csv = await rootBundle.loadString('assets/data/puzzles.csv');
+    puzzles = [for (final l in csv.split('\n')) ?PuzzleItem.parse(l.trim())];
+  }
+
+  void loadOpenings(String tsv) {
+    openings = [];
+    _bySans.clear();
+    for (final line in tsv.split('\n')) {
+      final p = line.split('\t');
+      if (p.length < 3) continue;
+      final o = OpeningName(p[0], p[1], p[2].trim().split(' '));
+      openings.add(o);
+      _bySans[p[2].trim()] = o;
+    }
+  }
+
+  /// Название по самому длинному совпадающему началу партии.
+  OpeningName? nameFor(List<String> sans) {
+    for (var n = sans.length < 40 ? sans.length : 40; n > 0; n--) {
+      final o = _bySans[sans.take(n).join(' ')];
+      if (o != null) return o;
+    }
+    return null;
+  }
+
+  List<OpeningName> search(String q) {
+    final s = q.toLowerCase().trim();
+    if (s.isEmpty) return const [];
+    return openings.where((o) => o.name.toLowerCase().contains(s) || o.eco.toLowerCase() == s).take(60).toList();
+  }
+}
