@@ -1,0 +1,313 @@
+import 'package:material_ui/material_ui.dart';
+
+import 'chess.dart';
+
+/// Цвета доски в стиле Lichess (brown).
+const _light = Color(0xFFF0D9B5);
+const _dark = Color(0xFFB58863);
+const _lastMove = Color(0x809BC700);
+const _selected = Color(0x8014551E);
+const _check = Color(0xCCE53935);
+
+class BoardArrow {
+  final Square from;
+  final Square to;
+  final Color color;
+  const BoardArrow(this.from, this.to, [this.color = const Color(0xCC15781B)]);
+}
+
+/// Шахматная доска. Ходы передаются в [onMove] в стандартном UCI (рокировка e1g1).
+class ChessBoard extends StatefulWidget {
+  final Position position;
+  final bool flipped;
+  final Side? movableSide; // null — доска только для просмотра
+  final void Function(String uci)? onMove;
+  final (Square, Square)? lastMove;
+  final Map<Square, Color> highlights;
+  final List<BoardArrow> arrows;
+
+  const ChessBoard({
+    super.key,
+    required this.position,
+    this.flipped = false,
+    this.movableSide,
+    this.onMove,
+    this.lastMove,
+    this.highlights = const {},
+    this.arrows = const [],
+  });
+
+  @override
+  State<ChessBoard> createState() => _ChessBoardState();
+}
+
+class _ChessBoardState extends State<ChessBoard> {
+  Square? _selectedSq;
+  Map<Square, Set<Square>> _dests = {};
+  Square? _dragFrom;
+  Offset? _dragPos;
+
+  @override
+  void initState() {
+    super.initState();
+    _computeDests();
+  }
+
+  @override
+  void didUpdateWidget(ChessBoard old) {
+    super.didUpdateWidget(old);
+    if (old.position != widget.position || old.movableSide != widget.movableSide) {
+      _selectedSq = null;
+      _computeDests();
+    }
+  }
+
+  void _computeDests() {
+    final pos = widget.position;
+    if (widget.movableSide == null || pos.turn != widget.movableSide || pos.isGameOver) {
+      _dests = {};
+      return;
+    }
+    // Рокировку показываем только ходом короля на g/c, без «короля на ладью».
+    final own = pos.board.bySide(pos.turn);
+    _dests = {
+      for (final e in makeLegalMoves(pos).entries) e.key: e.value.where((s) => !own.has(s)).toSet(),
+    };
+  }
+
+  Square _squareAt(Offset local, double size) {
+    final sq = size / 8;
+    var file = (local.dx / sq).floor().clamp(0, 7);
+    var rank = 7 - (local.dy / sq).floor().clamp(0, 7);
+    if (widget.flipped) {
+      file = 7 - file;
+      rank = 7 - rank;
+    }
+    return Square.fromCoords(File(file), Rank(rank));
+  }
+
+  Offset _squareOrigin(Square s, double size) {
+    final sq = size / 8;
+    final f = widget.flipped ? 7 - s.file.value : s.file.value;
+    final r = widget.flipped ? s.rank.value : 7 - s.rank.value;
+    return Offset(f * sq, r * sq);
+  }
+
+  Future<void> _tryMove(Square from, Square to) async {
+    if (!(_dests[from]?.contains(to) ?? false)) return;
+    final piece = widget.position.board.pieceAt(from);
+    Role? promo;
+    if (piece?.role == Role.pawn && (to.rank == Rank.eighth || to.rank == Rank.first)) {
+      promo = await _askPromotion(piece!.color);
+      if (promo == null) return;
+    }
+    setState(() => _selectedSq = null);
+    widget.onMove?.call(NormalMove(from: from, to: to, promotion: promo).uci);
+  }
+
+  Future<Role?> _askPromotion(Side color) => showDialog<Role>(
+        context: context,
+        builder: (ctx) => SimpleDialog(
+          title: const Text('Превращение'),
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              children: [
+                for (final r in [Role.queen, Role.rook, Role.bishop, Role.knight])
+                  InkWell(
+                    onTap: () => Navigator.pop(ctx, r),
+                    child: Image.asset(pieceAsset(Piece(color: color, role: r)), width: 56),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      );
+
+  void _onTap(Square sq) {
+    final own = widget.position.board.pieceAt(sq)?.color == widget.movableSide;
+    if (_selectedSq != null && _selectedSq != sq && (_dests[_selectedSq!]?.contains(sq) ?? false)) {
+      _tryMove(_selectedSq!, sq);
+      return;
+    }
+    setState(() => _selectedSq = (own && _selectedSq != sq && _dests.containsKey(sq)) ? sq : null);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AspectRatio(
+      aspectRatio: 1,
+      child: LayoutBuilder(builder: (context, c) {
+        final size = c.maxWidth;
+        final sq = size / 8;
+        final pos = widget.position;
+        final interactive = _dests.isNotEmpty;
+        final checkSq = pos.isCheck ? pos.board.kingOf(pos.turn) : null;
+        final hl = <Square, Color>{
+          if (widget.lastMove != null) widget.lastMove!.$1: _lastMove,
+          if (widget.lastMove != null) widget.lastMove!.$2: _lastMove,
+          ...widget.highlights,
+          ?_selectedSq: _selected,
+          ?checkSq: _check,
+        };
+        final targets = _selectedSq != null ? _dests[_selectedSq!] ?? const <Square>{} : const <Square>{};
+        return GestureDetector(
+          onTapUp: interactive ? (d) => _onTap(_squareAt(d.localPosition, size)) : null,
+          onPanStart: interactive
+              ? (d) {
+                  final s = _squareAt(d.localPosition, size);
+                  if (_dests.containsKey(s)) {
+                    setState(() {
+                      _dragFrom = s;
+                      _selectedSq = s;
+                      _dragPos = d.localPosition;
+                    });
+                  }
+                }
+              : null,
+          onPanUpdate: interactive ? (d) => setState(() => _dragPos = d.localPosition) : null,
+          onPanEnd: interactive
+              ? (_) {
+                  final from = _dragFrom;
+                  final p = _dragPos;
+                  setState(() {
+                    _dragFrom = null;
+                    _dragPos = null;
+                  });
+                  if (from != null && p != null) {
+                    final to = _squareAt(p, size);
+                    if (to != from) _tryMove(from, to);
+                  }
+                }
+              : null,
+          child: Stack(children: [
+            CustomPaint(
+              size: Size(size, size),
+              painter: _BoardPainter(widget.flipped, hl, targets, pos.board.occupied),
+            ),
+            for (final (s, piece) in pos.board.pieces)
+              if (s != _dragFrom)
+                Positioned(
+                  left: _squareOrigin(s, size).dx,
+                  top: _squareOrigin(s, size).dy,
+                  width: sq,
+                  height: sq,
+                  child: IgnorePointer(child: Image.asset(pieceAsset(piece), gaplessPlayback: true)),
+                ),
+            if (widget.arrows.isNotEmpty)
+              IgnorePointer(
+                child: CustomPaint(
+                  size: Size(size, size),
+                  painter: _ArrowPainter(widget.arrows, (s) => _squareOrigin(s, size) + Offset(sq / 2, sq / 2), sq),
+                ),
+              ),
+            if (_dragFrom != null && _dragPos != null && pos.board.pieceAt(_dragFrom!) != null)
+              Positioned(
+                left: _dragPos!.dx - sq * 0.75,
+                top: _dragPos!.dy - sq * 1.25,
+                width: sq * 1.5,
+                height: sq * 1.5,
+                child: IgnorePointer(child: Image.asset(pieceAsset(pos.board.pieceAt(_dragFrom!)!))),
+              ),
+          ]),
+        );
+      }),
+    );
+  }
+}
+
+String pieceAsset(Piece p) => 'assets/pieces/${p.color == Side.white ? 'w' : 'b'}${p.role.uppercaseLetter}.png';
+
+class _BoardPainter extends CustomPainter {
+  final bool flipped;
+  final Map<Square, Color> hl;
+  final Set<Square> targets;
+  final SquareSet occupied;
+  _BoardPainter(this.flipped, this.hl, this.targets, this.occupied);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final sq = size.width / 8;
+    final paint = Paint();
+    for (var f = 0; f < 8; f++) {
+      for (var r = 0; r < 8; r++) {
+        final file = flipped ? 7 - f : f;
+        final rank = flipped ? r : 7 - r;
+        final s = Square.fromCoords(File(file), Rank(rank));
+        final rect = Rect.fromLTWH(f * sq, r * sq, sq, sq);
+        paint.color = (file + rank).isOdd ? _light : _dark;
+        canvas.drawRect(rect, paint);
+        final h = hl[s];
+        if (h != null) {
+          paint.color = h;
+          canvas.drawRect(rect, paint);
+        }
+        if (targets.contains(s)) {
+          paint.color = const Color(0x6614551E);
+          if (occupied.has(s)) {
+            canvas.drawCircle(rect.center, sq * 0.47, paint..style = PaintingStyle.stroke..strokeWidth = sq * 0.08);
+            paint.style = PaintingStyle.fill;
+          } else {
+            canvas.drawCircle(rect.center, sq * 0.15, paint);
+          }
+        }
+      }
+    }
+    // Координаты в углах, как у Lichess.
+    final tp = TextPainter(textDirection: TextDirection.ltr);
+    for (var i = 0; i < 8; i++) {
+      final file = flipped ? 7 - i : i;
+      final rank = flipped ? i + 1 : 8 - i;
+      tp.text = TextSpan(
+        text: 'abcdefgh'[file],
+        style: TextStyle(fontSize: sq * 0.2, fontWeight: FontWeight.w600, color: (file + (flipped ? 7 : 0)).isEven ? _light : _dark),
+      );
+      tp.layout();
+      tp.paint(canvas, Offset((i + 1) * sq - tp.width - 2, size.height - tp.height));
+      tp.text = TextSpan(
+        text: '$rank',
+        style: TextStyle(fontSize: sq * 0.2, fontWeight: FontWeight.w600, color: i.isEven ? _dark : _light),
+      );
+      tp.layout();
+      tp.paint(canvas, Offset(2, i * sq + 1));
+    }
+  }
+
+  @override
+  bool shouldRepaint(_BoardPainter old) => true;
+}
+
+class _ArrowPainter extends CustomPainter {
+  final List<BoardArrow> arrows;
+  final Offset Function(Square) center;
+  final double sq;
+  _ArrowPainter(this.arrows, this.center, this.sq);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    for (final a in arrows) {
+      final p1 = center(a.from), p2 = center(a.to);
+      final dir = (p2 - p1);
+      final len = dir.distance;
+      if (len == 0) continue;
+      final u = dir / len;
+      final head = sq * 0.45;
+      final end = p2 - u * head;
+      final paint = Paint()
+        ..color = a.color
+        ..strokeWidth = sq * 0.18
+        ..strokeCap = StrokeCap.round;
+      canvas.drawLine(p1 + u * sq * 0.2, end, paint);
+      final n = Offset(-u.dy, u.dx);
+      final path = Path()
+        ..moveTo(p2.dx, p2.dy)
+        ..lineTo((end + n * head * 0.7).dx, (end + n * head * 0.7).dy)
+        ..lineTo((end - n * head * 0.7).dx, (end - n * head * 0.7).dy)
+        ..close();
+      canvas.drawPath(path, Paint()..color = a.color);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_ArrowPainter old) => true;
+}

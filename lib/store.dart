@@ -1,0 +1,261 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+
+import 'data/repertoire.dart';
+import 'logic.dart';
+
+/// Партия: своя против бота или загруженная с сайта.
+class SavedGame {
+  final String id;
+  final DateTime date;
+  final List<String> sans;
+  final String? startFen;
+  final bool userWhite;
+  final int level; // 0 для загруженных
+  String result; // 1-0, 0-1, 1/2-1/2, *
+  final String source; // bot, lichess, chesscom
+  final String white;
+  final String black;
+  final String? url;
+  /// Кэш разбора: для каждого полухода {e: оценка за белых после хода, b: лучший ход UCI до хода, c: класс}.
+  List<Map<String, dynamic>>? review;
+
+  SavedGame({
+    required this.id,
+    required this.date,
+    required this.sans,
+    this.startFen,
+    required this.userWhite,
+    this.level = 0,
+    this.result = '*',
+    this.source = 'bot',
+    this.white = '',
+    this.black = '',
+    this.url,
+    this.review,
+  });
+
+  double? get userScore => switch (result) {
+        '1-0' => userWhite ? 1 : 0,
+        '0-1' => userWhite ? 0 : 1,
+        '1/2-1/2' => 0.5,
+        _ => null,
+      };
+
+  Map<String, dynamic> toJson() => {
+        'id': id, 'date': date.toIso8601String(), 'sans': sans, 'startFen': startFen,
+        'userWhite': userWhite, 'level': level, 'result': result, 'source': source,
+        'white': white, 'black': black, 'url': url, 'review': review,
+      };
+
+  static SavedGame fromJson(Map<String, dynamic> j) => SavedGame(
+        id: j['id'] as String,
+        date: DateTime.tryParse(j['date'] as String? ?? '') ?? DateTime(2000),
+        sans: (j['sans'] as List).cast<String>(),
+        startFen: j['startFen'] as String?,
+        userWhite: j['userWhite'] as bool? ?? true,
+        level: j['level'] as int? ?? 0,
+        result: j['result'] as String? ?? '*',
+        source: j['source'] as String? ?? 'bot',
+        white: j['white'] as String? ?? '',
+        black: j['black'] as String? ?? '',
+        url: j['url'] as String?,
+        review: (j['review'] as List?)?.map((e) => Map<String, dynamic>.from(e as Map)).toList(),
+      );
+}
+
+class ThemeStat {
+  int attempts = 0;
+  int solved = 0;
+  Map<String, dynamic> toJson() => {'a': attempts, 's': solved};
+  static ThemeStat fromJson(Map j) => ThemeStat()
+    ..attempts = j['a'] as int? ?? 0
+    ..solved = j['s'] as int? ?? 0;
+}
+
+/// Всё состояние приложения в двух JSON-файлах во внутренней папке.
+class Store extends ChangeNotifier {
+  Store._();
+  static final Store instance = Store._();
+  static const _channel = MethodChannel('gmsigma/engine');
+
+  /// Папку можно подменить в тестах.
+  static String? overrideDir;
+  late String _dir;
+  bool loaded = false;
+
+  // Профиль
+  String lichessNick = 'Atambek07';
+  String chesscomNick = 'Atambek07';
+  int gameRating = 900;
+  int puzzleRating = 900;
+  List<int> gameRatingHistory = [];
+  List<int> puzzleRatingHistory = [];
+  Set<String> activeDays = {};
+
+  // Партии с ботом
+  List<SavedGame> games = [];
+  // Загруженные партии
+  List<SavedGame> imported = [];
+
+  // Дебюты
+  List<RepLine> customLines = [];
+  Map<String, SrsCard> cards = {};
+  Map<String, String> linePracticed = {}; // lineId -> день последней тренировки без ошибок
+  Map<String, int> lineErrors = {};
+
+  // Задачи
+  Map<String, ThemeStat> themeStats = {};
+  Set<String> solvedPuzzles = {};
+  String? dailySolvedDay;
+
+  // Ошибки из разборов: категория -> количество
+  Map<String, int> mistakeTags = {};
+
+  // Тренировочные позиции из моих партий уже созданы для этих id
+  Set<String> analyzedImported = {};
+
+  Set<String> lessonsRead = {};
+
+  /// Ошибки в дебютах из загруженных партий (JSON OpeningIssue).
+  List<Map<String, dynamic>> openingIssues = [];
+
+  List<RepLine> get allLines => [...builtinLines, ...customLines];
+
+  Future<void> load() async {
+    if (loaded) return;
+    _dir = overrideDir ?? (await _channel.invokeMethod<String>('filesDir'))!;
+    final f = File('$_dir/state.json');
+    if (f.existsSync()) {
+      try {
+        _fromJson(jsonDecode(f.readAsStringSync()) as Map<String, dynamic>);
+      } catch (e) {
+        // Повреждённый файл не затираем: сохраняем копию и стартуем с нуля.
+        f.copySync('$_dir/state.broken.${DateTime.now().millisecondsSinceEpoch}.json');
+        debugPrint('state.json повреждён: $e');
+      }
+    }
+    final fi = File('$_dir/imported.json');
+    if (fi.existsSync()) {
+      try {
+        imported = [for (final g in jsonDecode(fi.readAsStringSync()) as List) SavedGame.fromJson(g as Map<String, dynamic>)];
+      } catch (e) {
+        fi.copySync('$_dir/imported.broken.${DateTime.now().millisecondsSinceEpoch}.json');
+        debugPrint('imported.json повреждён: $e');
+      }
+    }
+    loaded = true;
+  }
+
+  void _fromJson(Map<String, dynamic> j) {
+    lichessNick = j['lichessNick'] as String? ?? lichessNick;
+    chesscomNick = j['chesscomNick'] as String? ?? chesscomNick;
+    gameRating = j['gameRating'] as int? ?? gameRating;
+    puzzleRating = j['puzzleRating'] as int? ?? puzzleRating;
+    gameRatingHistory = (j['gameRatingHistory'] as List? ?? []).cast<int>();
+    puzzleRatingHistory = (j['puzzleRatingHistory'] as List? ?? []).cast<int>();
+    activeDays = (j['activeDays'] as List? ?? []).cast<String>().toSet();
+    games = [for (final g in (j['games'] as List? ?? [])) SavedGame.fromJson(g as Map<String, dynamic>)];
+    customLines = [for (final l in (j['customLines'] as List? ?? [])) RepLine.fromJson(l as Map<String, dynamic>)];
+    cards = {
+      for (final c in (j['cards'] as List? ?? []).map((e) => SrsCard.fromJson(e as Map<String, dynamic>))) c.id: c
+    };
+    linePracticed = Map<String, String>.from(j['linePracticed'] as Map? ?? {});
+    lineErrors = Map<String, int>.from(j['lineErrors'] as Map? ?? {});
+    themeStats = {
+      for (final e in (j['themeStats'] as Map? ?? {}).entries) e.key as String: ThemeStat.fromJson(e.value as Map)
+    };
+    solvedPuzzles = (j['solvedPuzzles'] as List? ?? []).cast<String>().toSet();
+    dailySolvedDay = j['dailySolvedDay'] as String?;
+    mistakeTags = Map<String, int>.from(j['mistakeTags'] as Map? ?? {});
+    analyzedImported = (j['analyzedImported'] as List? ?? []).cast<String>().toSet();
+    lessonsRead = (j['lessonsRead'] as List? ?? []).cast<String>().toSet();
+    openingIssues = [for (final e in (j['openingIssues'] as List? ?? [])) Map<String, dynamic>.from(e as Map)];
+  }
+
+  Map<String, dynamic> _toJson() => {
+        'lichessNick': lichessNick,
+        'chesscomNick': chesscomNick,
+        'gameRating': gameRating,
+        'puzzleRating': puzzleRating,
+        'gameRatingHistory': gameRatingHistory,
+        'puzzleRatingHistory': puzzleRatingHistory,
+        'activeDays': activeDays.toList(),
+        'games': [for (final g in games) g.toJson()],
+        'customLines': [for (final l in customLines) l.toJson()],
+        'cards': [for (final c in cards.values) c.toJson()],
+        'linePracticed': linePracticed,
+        'lineErrors': lineErrors,
+        'themeStats': {for (final e in themeStats.entries) e.key: e.value.toJson()},
+        'solvedPuzzles': solvedPuzzles.toList(),
+        'dailySolvedDay': dailySolvedDay,
+        'mistakeTags': mistakeTags,
+        'analyzedImported': analyzedImported.toList(),
+        'lessonsRead': lessonsRead.toList(),
+        'openingIssues': openingIssues,
+      };
+
+  Future<void> _writing = Future.value();
+
+  /// Атомарная запись: во временный файл, затем rename.
+  Future<void> save({bool importedToo = false}) {
+    notifyListeners();
+    if (!loaded) return Future.value();
+    final state = jsonEncode(_toJson());
+    final imp = importedToo ? jsonEncode([for (final g in imported) g.toJson()]) : null;
+    _writing = _writing.then((_) async {
+      await _atomicWrite('$_dir/state.json', state);
+      if (imp != null) await _atomicWrite('$_dir/imported.json', imp);
+    }).catchError((Object e) => debugPrint('Ошибка сохранения: $e'));
+    return _writing;
+  }
+
+  static Future<void> _atomicWrite(String path, String data) async {
+    final tmp = File('$path.tmp');
+    await tmp.writeAsString(data, flush: true);
+    await tmp.rename(path);
+  }
+
+  void markActive() => activeDays.add(dayKey(DateTime.now()));
+
+  int get streak => currentStreak(activeDays, DateTime.now());
+
+  List<SrsCard> dueCards() {
+    final now = DateTime.now();
+    return cards.values.where((c) => c.isDue(now)).toList()..sort((a, b) => a.due.compareTo(b.due));
+  }
+
+  void addMistakeCard(SrsCard c) {
+    final old = cards[c.id];
+    if (old != null) {
+      old.answer(false, DateTime.now());
+    } else {
+      cards[c.id] = c;
+    }
+  }
+
+  void recordPuzzle(PuzzleItem p, bool solved) {
+    for (final t in p.themes) {
+      final s = themeStats.putIfAbsent(t, ThemeStat.new);
+      s.attempts++;
+      if (solved) s.solved++;
+    }
+    if (solved) solvedPuzzles.add(p.id);
+    puzzleRating = eloUpdate(puzzleRating, p.rating, solved ? 1 : 0, k: 24).clamp(100, 3000);
+    puzzleRatingHistory.add(puzzleRating);
+    markActive();
+  }
+
+  void recordGame(SavedGame g) {
+    final s = g.userScore;
+    if (s != null && g.source == 'bot' && g.startFen == null) {
+      gameRating = eloUpdate(gameRating, levelElo[g.level], s, k: 40).clamp(100, 3000);
+      gameRatingHistory.add(gameRating);
+    }
+    markActive();
+  }
+}

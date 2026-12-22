@@ -1,0 +1,143 @@
+import 'package:material_ui/material_ui.dart';
+
+/// Тёмная минималистичная тема в духе Lichess.
+class Palette {
+  static const bg = Color(0xFF161512);
+  static const surface = Color(0xFF262421);
+  static const surface2 = Color(0xFF302E2C);
+  static const text = Color(0xFFBABABA);
+  static const textStrong = Color(0xFFE0E0E0);
+  static const dim = Color(0xFF8A8A8A);
+  static const accent = Color(0xFF3692E7);
+  static const good = Color(0xFF629924);
+  static const bad = Color(0xFFCC3333);
+  static const warn = Color(0xFFD59120);
+  static const inaccuracy = Color(0xFF56B4E9);
+  static const mistake = Color(0xFFE69F00);
+  static const blunder = Color(0xFFDF5353);
+}
+
+ThemeData buildTheme() {
+  final base = ThemeData(brightness: Brightness.dark, useMaterial3: true);
+  return base.copyWith(
+    scaffoldBackgroundColor: Palette.bg,
+    colorScheme: const ColorScheme.dark(
+      primary: Palette.accent,
+      secondary: Palette.accent,
+      surface: Palette.surface,
+      onSurface: Palette.text,
+      error: Palette.bad,
+    ),
+    appBarTheme: const AppBarTheme(
+      backgroundColor: Palette.bg,
+      foregroundColor: Palette.textStrong,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      centerTitle: false,
+      titleTextStyle: TextStyle(fontSize: 19, fontWeight: FontWeight.w500, color: Palette.textStrong),
+    ),
+    cardTheme: const CardThemeData(
+      color: Palette.surface,
+      elevation: 0,
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(6))),
+    ),
+    dividerTheme: const DividerThemeData(color: Color(0xFF3A3835), thickness: 1, space: 1),
+    textTheme: base.textTheme.apply(bodyColor: Palette.text, displayColor: Palette.textStrong),
+    listTileTheme: const ListTileThemeData(iconColor: Palette.dim, textColor: Palette.text),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        backgroundColor: Palette.accent,
+        foregroundColor: Colors.white,
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(4))),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        foregroundColor: Palette.textStrong,
+        side: const BorderSide(color: Color(0xFF4A4845)),
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(4))),
+      ),
+    ),
+    snackBarTheme: const SnackBarThemeData(backgroundColor: Palette.surface2, contentTextStyle: TextStyle(color: Palette.textStrong)),
+  );
+}
+
+/// Заголовок секции мелким текстом.
+class SectionLabel extends StatelessWidget {
+  final String text;
+  const SectionLabel(this.text, {super.key});
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
+        child: Text(text, style: const TextStyle(fontSize: 13, color: Palette.dim, fontWeight: FontWeight.w600)),
+      );
+}
+
+/// Плашка-сообщение под доской.
+class InfoBox extends StatelessWidget {
+  final String text;
+  final Color? color;
+  final Widget? trailing;
+  const InfoBox(this.text, {super.key, this.color, this.trailing});
+  @override
+  Widget build(BuildContext context) => Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: Palette.surface,
+          border: Border(left: BorderSide(color: color ?? Palette.accent, width: 3)),
+        ),
+        child: Row(children: [
+          Expanded(child: Text(text, style: const TextStyle(fontSize: 15, height: 1.35, color: Palette.textStrong))),
+          ?trailing,
+        ]),
+      );
+}
+
+void toast(BuildContext context, String msg) =>
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg), duration: const Duration(seconds: 2)));
+
+/// Горизонтальная лента ходов с подсветкой текущего.
+class MoveStrip extends StatelessWidget {
+  final List<String> labels; // уже отформатированные SAN
+  final int current; // индекс подсвеченного хода, -1 — нет
+  final void Function(int)? onTap;
+  final int startPly;
+  final List<Color?>? colors;
+  const MoveStrip({super.key, required this.labels, required this.current, this.onTap, this.startPly = 0, this.colors});
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 40,
+      child: ListView.builder(
+        scrollDirection: Axis.horizontal,
+        reverse: false,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        itemCount: labels.length,
+        controller: ScrollController(initialScrollOffset: labels.length * 60.0),
+        itemBuilder: (context, i) {
+          final ply = startPly + i;
+          final num = ply.isEven ? '${ply ~/ 2 + 1}. ' : (i == 0 ? '${ply ~/ 2 + 1}... ' : '');
+          return InkWell(
+            onTap: onTap == null ? null : () => onTap!(i),
+            child: Container(
+              alignment: Alignment.center,
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              decoration: BoxDecoration(
+                color: i == current ? Palette.accent.withValues(alpha: 0.35) : null,
+                borderRadius: BorderRadius.circular(3),
+              ),
+              child: Text.rich(TextSpan(children: [
+                TextSpan(text: num, style: const TextStyle(color: Palette.dim)),
+                TextSpan(text: labels[i], style: TextStyle(color: colors?[i] ?? Palette.textStrong, fontWeight: FontWeight.w500)),
+              ])),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
