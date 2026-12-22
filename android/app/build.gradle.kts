@@ -7,7 +7,6 @@ plugins {
 android {
     namespace = "kg.atambek.gmsigma"
     compileSdk = flutter.compileSdkVersion
-    ndkVersion = flutter.ndkVersion
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -32,7 +31,8 @@ android {
         // Stockfish запускается как процесс, поэтому .so должен лежать распакованным в nativeLibraryDir.
         jniLibs {
             useLegacyPackaging = true
-            keepDebugSymbols += "**/libstockfish.so"
+            // Все .so уже без отладочной информации: strip не нужен, NDK не требуется.
+            keepDebugSymbols += "**/*.so"
         }
     }
 
