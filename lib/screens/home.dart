@@ -5,6 +5,7 @@ import '../ui.dart';
 import 'lessons.dart';
 import 'openings.dart';
 import 'play.dart';
+import 'progress.dart';
 import 'puzzles.dart';
 
 class HomeScreen extends StatelessWidget {
@@ -52,6 +53,10 @@ class HomeScreen extends StatelessWidget {
             ListTile(
               title: const Text('Уроки'),
               onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const LessonsScreen())),
+            ),
+            ListTile(
+              title: const Text('Мой прогресс'),
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ProgressScreen())),
             ),
           ],
         ),
