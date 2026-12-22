@@ -4,6 +4,7 @@ import '../store.dart';
 import '../ui.dart';
 import 'openings.dart';
 import 'play.dart';
+import 'puzzles.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -34,6 +35,14 @@ class HomeScreen extends StatelessWidget {
               title: const Text('10 минут повторения дебютов'),
               subtitle: Text('К повторению: ${store.dueCards().length}'),
               onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ReviewSessionScreen())),
+            ),
+            ListTile(
+              title: const Text('Задача дня'),
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PuzzleScreen(session: PuzzleSession.daily()))),
+            ),
+            ListTile(
+              title: const Text('Задачи'),
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PuzzlesScreen())),
             ),
             ListTile(
               title: const Text('Дебюты'),
