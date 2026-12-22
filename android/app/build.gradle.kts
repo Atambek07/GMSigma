@@ -31,8 +31,7 @@ android {
         // Stockfish запускается как процесс, поэтому .so должен лежать распакованным в nativeLibraryDir.
         jniLibs {
             useLegacyPackaging = true
-            // Все .so уже без отладочной информации: strip не нужен, NDK не требуется.
-            keepDebugSymbols += "**/*.so"
+            keepDebugSymbols += "**/libstockfish.so"
         }
     }
 
