@@ -6,6 +6,7 @@ import 'package:gmsigma/data/lessons.dart';
 import 'package:gmsigma/data/repertoire.dart';
 import 'package:gmsigma/board.dart';
 import 'package:gmsigma/main.dart';
+import 'package:gmsigma/screens/analysis_board.dart';
 import 'package:gmsigma/screens/lessons.dart';
 import 'package:gmsigma/screens/my_games.dart';
 import 'package:gmsigma/screens/openings.dart';
@@ -84,6 +85,8 @@ void main() {
       await open(t, LessonScreen(lesson: l));
     }
     await open(t, const ProgressScreen());
+    await open(t, const AnalysisBoardScreen());
+    await open(t, const BoardEditorScreen(fen: '8/8/8/4k3/8/8/8/3QK3 w - - 0 1'));
     await open(t, const MyGamesScreen());
   });
 

@@ -8,6 +8,7 @@ import 'package:gmsigma/data/lessons.dart';
 import 'package:gmsigma/data/repertoire.dart';
 import 'package:gmsigma/engine.dart';
 import 'package:gmsigma/logic.dart';
+import 'package:gmsigma/screens/analysis_board.dart';
 
 void main() {
   group('Репертуар', () {
@@ -163,6 +164,15 @@ void main() {
     expect(posFromFen(p.fen).play(parseUci(p.moves[0])!).isLegal(parseUci(p.moves[1])!), isTrue);
     // Ошибки соперника задачами не становятся.
     expect(mistakePuzzleLines('g1', positions, sans, review, Side.black), isEmpty);
+  });
+
+  test('Ввод FEN и PGN для доски анализа', () {
+    final f = parseFenOrPgn('r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3')!;
+    expect(f.$2, isEmpty);
+    expect(f.$1.turn, Side.white);
+    final g = parseFenOrPgn('[Event "x"]\n\n1. d4 d5 2. c4 {[%clk 0:10:00]} e6 3. Nc3 *')!;
+    expect(g.$2, ['d4', 'd5', 'c4', 'e6', 'Nc3']);
+    expect(parseFenOrPgn('чепуха'), isNull);
   });
 }
 

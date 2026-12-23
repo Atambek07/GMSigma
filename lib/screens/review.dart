@@ -7,6 +7,7 @@ import '../data/assets_db.dart';
 import '../logic.dart';
 import '../store.dart';
 import '../ui.dart';
+import 'analysis_board.dart';
 
 /// Разбор партии: движок отмечает неточности, ошибки и зевки и показывает лучший ход.
 class ReviewScreen extends StatefulWidget {
@@ -163,6 +164,11 @@ class _ReviewScreenState extends State<ReviewScreen> {
           IconButton(icon: const Icon(Icons.chevron_left), onPressed: ply > 0 ? () => setState(() => ply--) : null),
           IconButton(icon: const Icon(Icons.chevron_right), onPressed: ply < positions.length - 1 ? () => setState(() => ply++) : null),
           IconButton(icon: const Icon(Icons.last_page), onPressed: () => setState(() => ply = positions.length - 1)),
+          IconButton(
+            tooltip: 'Анализировать эту позицию',
+            icon: const Icon(Icons.biotech_outlined),
+            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => AnalysisBoardScreen(fen: positions[ply].fen))),
+          ),
           if (r != null)
             TextButton(
               onPressed: () {

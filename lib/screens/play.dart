@@ -168,7 +168,23 @@ class GameTile extends StatelessWidget {
       title: Text(who, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: Text('${d.day.toString().padLeft(2, '0')}.${d.month.toString().padLeft(2, '0')}.${d.year} · ${(game.sans.length + 1) ~/ 2} ход.'
           '${game.review != null ? ' · разобрана' : ''}'),
-      trailing: Text(label, style: TextStyle(color: color, fontWeight: FontWeight.w600)),
+      trailing: game.source == 'bot' && game.result == '*'
+          ? TextButton(
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => GameScreen(
+                    level: game.level,
+                    userWhite: game.userWhite,
+                    checkMode: true,
+                    startFen: game.startFen,
+                    resume: game,
+                  ),
+                ),
+              ).then((_) => onChanged?.call()),
+              child: const Text('Продолжить'),
+            )
+          : Text(label, style: TextStyle(color: color, fontWeight: FontWeight.w600)),
       onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ReviewScreen(game: game))).then((_) => onChanged?.call()),
     );
   }
@@ -183,6 +199,8 @@ class GameScreen extends StatefulWidget {
   final String? title;
   final String? hintText;
   final TimeControl? clock;
+  /// Незаконченная партия, которую продолжаем (без часов: время не сохраняется).
+  final SavedGame? resume;
   const GameScreen({
     super.key,
     required this.level,
@@ -192,6 +210,7 @@ class GameScreen extends StatefulWidget {
     this.title,
     this.hintText,
     this.clock,
+    this.resume,
   });
 
   @override
@@ -216,7 +235,7 @@ class _GameScreenState extends State<GameScreen> {
   int whiteMs = 0, blackMs = 0;
   Timer? _timer;
   DateTime _lastTick = DateTime.now();
-  late final String _id = DateTime.now().millisecondsSinceEpoch.toString();
+  late final String _id = widget.resume?.id ?? DateTime.now().millisecondsSinceEpoch.toString();
 
   BotLevel get lv => botLevels[widget.level - 1];
   Side get userSide => widget.userWhite ? Side.white : Side.black;
@@ -227,6 +246,13 @@ class _GameScreenState extends State<GameScreen> {
   void initState() {
     super.initState();
     positions = [posFromFen(widget.startFen)];
+    for (final san in widget.resume?.sans ?? const <String>[]) {
+      final m = positions.last.parseSan(san);
+      if (m is! NormalMove) break;
+      ucis.add(standardUci(positions.last, m));
+      sans.add(san);
+      positions.add(positions.last.play(m));
+    }
     checkMode = widget.checkMode;
     flipped = !widget.userWhite;
     final c = widget.clock;

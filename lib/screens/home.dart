@@ -6,6 +6,7 @@ import '../data/assets_db.dart';
 import '../logic.dart';
 import '../store.dart';
 import '../ui.dart';
+import 'analysis_board.dart';
 import 'lessons.dart';
 import 'my_games.dart';
 import 'openings.dart';
@@ -116,6 +117,7 @@ class _HomeScreenState extends State<HomeScreen> {
               _nav(Icons.menu_book_outlined, 'Дебюты', 'Ферзевый гамбит, французская, свои', () => _go(const OpeningsScreen())),
               _nav(Icons.extension_outlined, 'Задачи', 'Вилки, связки, маты, висящие фигуры', () => _go(const PuzzlesScreen())),
               _nav(Icons.school_outlined, 'Уроки', 'Дебют, миттельшпиль, эндшпиль', () => _go(const LessonsScreen())),
+              _nav(Icons.biotech_outlined, 'Анализ', 'Доска с движком, FEN/PGN, расстановка', () => _go(const AnalysisBoardScreen())),
               _nav(Icons.history, 'Мои партии', 'Lichess и Chess.com: ошибки в дебютах', () => _go(const MyGamesScreen())),
               _nav(Icons.insights_outlined, 'Мой прогресс', 'Партии ${store.gameRating} · задачи ${store.puzzleRating}',
                   () => _go(const ProgressScreen())),
