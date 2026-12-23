@@ -9,6 +9,7 @@ import 'package:gmsigma/data/repertoire.dart';
 import 'package:gmsigma/engine.dart';
 import 'package:gmsigma/logic.dart';
 import 'package:gmsigma/screens/analysis_board.dart';
+import 'package:gmsigma/store.dart';
 
 void main() {
   group('Репертуар', () {
@@ -174,5 +175,19 @@ void main() {
     expect(g.$2, ['d4', 'd5', 'c4', 'e6', 'Nc3']);
     expect(parseFenOrPgn('чепуха'), isNull);
   });
+  test('Резервная копия: экспорт → восстановление, чужой файл отклоняется', () async {
+    Store.overrideDir = Directory.systemTemp.createTempSync('gmsigma_backup').path;
+    final s = Store.instance;
+    await s.load();
+    s.puzzleRating = 1234;
+    s.lessonsRead.add('x-lesson');
+    final backup = s.exportBackup();
+    s.puzzleRating = 500;
+    s.lessonsRead.clear();
+    await s.restoreBackup(backup);
+    expect(s.puzzleRating, 1234);
+    expect(s.lessonsRead, contains('x-lesson'));
+    expect(() => s.restoreBackup('{"foo": 1}'), throwsFormatException);
+    expect(s.puzzleRating, 1234);
+  });
 }
-

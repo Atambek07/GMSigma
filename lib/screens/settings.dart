@@ -1,0 +1,132 @@
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../logic.dart';
+import '../store.dart';
+import '../ui.dart';
+
+const _channel = MethodChannel('gmsigma/engine');
+
+/// Настройки: ежедневное напоминание и резервная копия.
+class SettingsScreen extends StatefulWidget {
+  const SettingsScreen({super.key});
+  @override
+  State<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends State<SettingsScreen> {
+  int? reminder; // минуты от полуночи, null — выключено
+  bool loaded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _channel.invokeMethod<int>('getReminder').then((v) {
+      if (mounted) {
+        setState(() {
+          reminder = v;
+          loaded = true;
+        });
+      }
+    }).catchError((Object _) {
+      if (mounted) setState(() => loaded = true);
+    });
+  }
+
+  Future<void> _setReminder(int? minutes) async {
+    try {
+      await _channel.invokeMethod('setReminder', {'minutes': minutes});
+      setState(() => reminder = minutes);
+    } catch (e) {
+      if (mounted) toast(context, 'Не удалось: $e');
+    }
+  }
+
+  Future<void> _pickTime() async {
+    final cur = reminder ?? 19 * 60;
+    final t = await showTimePicker(context: context, initialTime: TimeOfDay(hour: cur ~/ 60, minute: cur % 60));
+    if (t != null) await _setReminder(t.hour * 60 + t.minute);
+  }
+
+  Future<void> _export() async {
+    final s = Store.instance;
+    try {
+      final r = await _channel.invokeMethod<String>('exportBackup', {
+        'content': s.exportBackup(),
+        'name': 'gmsigma-backup-${dayKey(DateTime.now())}.json',
+      });
+      if (mounted && r != null) toast(context, 'Резервная копия сохранена');
+    } catch (e) {
+      if (mounted) toast(context, 'Не удалось сохранить: $e');
+    }
+  }
+
+  Future<void> _import() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Восстановить из копии?'),
+        content: const Text('Текущий прогресс, партии и повторения будут заменены данными из файла. Это нельзя отменить — '
+            'при необходимости сначала сохраните текущую копию.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Отмена')),
+          TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Выбрать файл')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      final text = await _channel.invokeMethod<String>('importBackup');
+      if (text == null) return; // отменил выбор файла
+      await Store.instance.restoreBackup(text);
+      if (mounted) toast(context, 'Данные восстановлены');
+    } on FormatException catch (e) {
+      if (mounted) toast(context, e.message);
+    } catch (e) {
+      if (mounted) toast(context, 'Не удалось восстановить: $e');
+    }
+  }
+
+  String _fmt(int m) => '${(m ~/ 60).toString().padLeft(2, '0')}:${(m % 60).toString().padLeft(2, '0')}';
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Настройки')),
+      body: ListView(children: [
+        const SectionLabel('НАПОМИНАНИЕ'),
+        SwitchListTile(
+          value: reminder != null,
+          onChanged: loaded ? (v) => _setReminder(v ? 19 * 60 : null) : null,
+          title: const Text('Напоминать каждый день'),
+          subtitle: const Text('Задача дня и повторения. Если сегодня всё сделано — не беспокоит.'),
+        ),
+        if (reminder != null) ...[
+          ListTile(
+            title: const Text('Время'),
+            trailing: Text(_fmt(reminder!), style: const TextStyle(fontSize: 18, color: Palette.textStrong)),
+            onTap: _pickTime,
+          ),
+          ListTile(
+            title: const Text('Проверить уведомление'),
+            subtitle: const Text('Показать прямо сейчас'),
+            onTap: () => _channel.invokeMethod('testReminder'),
+          ),
+        ],
+        const SectionLabel('РЕЗЕРВНАЯ КОПИЯ'),
+        ListTile(
+          leading: const Icon(Icons.save_alt),
+          title: const Text('Сохранить копию в файл'),
+          subtitle: const Text('Прогресс, повторения, партии — один файл .json'),
+          onTap: _export,
+        ),
+        ListTile(
+          leading: const Icon(Icons.restore),
+          title: const Text('Восстановить из файла'),
+          subtitle: const Text('Например, на новом телефоне'),
+          onTap: _import,
+        ),
+      ]),
+    );
+  }
+}

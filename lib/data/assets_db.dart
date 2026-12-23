@@ -2,6 +2,14 @@ import 'package:flutter/services.dart';
 
 import '../logic.dart';
 
+/// Статистика партий мастеров для одного хода.
+class MasterMove {
+  final String san;
+  final int white, draws, black;
+  const MasterMove(this.san, this.white, this.draws, this.black);
+  int get total => white + draws + black;
+}
+
 class OpeningName {
   final String eco;
   final String name;
@@ -17,6 +25,8 @@ class AssetsDb {
   List<OpeningName> openings = [];
   final Map<String, OpeningName> _bySans = {};
   List<PuzzleItem> puzzles = [];
+  /// Ходы мастеров по позиции; ключ — SAN от начальной позиции через пробел.
+  final Map<String, List<MasterMove>> masters = {};
   Future<void>? _loading;
 
   Future<void> load() => _loading ??= _load();
@@ -26,6 +36,7 @@ class AssetsDb {
     loadOpenings(tsv);
     final csv = await rootBundle.loadString('assets/data/puzzles.csv');
     puzzles = [for (final l in csv.split('\n')) ?PuzzleItem.parse(l.trim())];
+    loadMasters(await rootBundle.loadString('assets/data/masters.tsv'));
   }
 
   void loadOpenings(String tsv) {
@@ -37,6 +48,19 @@ class AssetsDb {
       final o = OpeningName(p[0], p[1], p[2].trim().split(' '));
       openings.add(o);
       _bySans[p[2].trim()] = o;
+    }
+  }
+
+  void loadMasters(String tsv) {
+    masters.clear();
+    for (final line in tsv.split('\n')) {
+      final p = line.split('\t');
+      if (p.length < 2) continue;
+      masters[p[0]] = [
+        for (final m in p[1].split(';'))
+          if (m.split(':') case [final san, final w, final d, final b])
+            MasterMove(san, int.tryParse(w) ?? 0, int.tryParse(d) ?? 0, int.tryParse(b) ?? 0),
+      ];
     }
   }
 

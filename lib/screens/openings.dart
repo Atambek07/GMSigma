@@ -253,6 +253,7 @@ class _LineTrainerScreenState extends State<LineTrainerScreen> {
         ),
         MoveStrip(labels: [for (final m in line.moves.take(idx)) ruSan(m.san)], current: idx - 1),
         InfoBox(message, color: msgColor),
+        MastersPanel(sans: [for (final m in line.moves.take(idx)) m.san]),
         if (done)
           Padding(
             padding: const EdgeInsets.all(12),

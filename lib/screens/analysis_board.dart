@@ -180,6 +180,8 @@ class _AnalysisBoardScreenState extends State<AnalysisBoardScreen> {
           const Text('Движок'),
         ]),
         if (error != null) InfoBox(error!, color: Palette.bad),
+        // База мастеров привязана к ходам от начальной позиции.
+        if (positions.first.fen == Chess.initial.fen) MastersPanel(sans: sans.take(ply).toList()),
         if (pos.isCheckmate) const InfoBox('Мат', color: Palette.accent),
         if (pos.isStalemate) const InfoBox('Пат', color: Palette.accent),
         if (engineOn && !pos.isGameOver)

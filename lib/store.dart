@@ -227,6 +227,33 @@ class Store extends ChangeNotifier {
     await tmp.rename(path);
   }
 
+  /// Резервная копия: весь прогресс и загруженные партии в одном JSON.
+  String exportBackup() => jsonEncode({
+        'app': 'gmsigma',
+        'version': 1,
+        'state': _toJson(),
+        'imported': [for (final g in imported) g.toJson()],
+      });
+
+  /// Восстановление из копии. Бросает FormatException на чужой или битый файл — текущие данные не трогаем.
+  Future<void> restoreBackup(String text) async {
+    final j = jsonDecode(text);
+    if (j is! Map || j['app'] != 'gmsigma' || j['state'] is! Map) {
+      throw const FormatException('Это не резервная копия GMSigma');
+    }
+    final state = Map<String, dynamic>.from(j['state'] as Map);
+    final imp = [for (final g in (j['imported'] as List? ?? [])) SavedGame.fromJson(Map<String, dynamic>.from(g as Map))];
+    final before = _toJson();
+    try {
+      _fromJson(state);
+    } catch (e) {
+      _fromJson(before); // битый файл не должен оставить полуприменённое состояние
+      throw FormatException('Файл копии повреждён: $e');
+    }
+    imported = imp;
+    await save(importedToo: true);
+  }
+
   void markActive() => activeDays.add(dayKey(DateTime.now()));
 
   int get streak => currentStreak(activeDays, DateTime.now());

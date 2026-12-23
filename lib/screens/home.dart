@@ -12,6 +12,7 @@ import 'my_games.dart';
 import 'openings.dart';
 import 'play.dart';
 import 'progress.dart';
+import 'settings.dart';
 import 'puzzles.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -46,6 +47,7 @@ class _HomeScreenState extends State<HomeScreen> {
           appBar: AppBar(
             title: const Text('GMSigma'),
             actions: [
+              IconButton(tooltip: 'Настройки', icon: const Icon(Icons.settings_outlined), onPressed: () => _go(const SettingsScreen())),
               Padding(
                 padding: const EdgeInsets.only(right: 16),
                 child: Center(

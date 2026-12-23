@@ -1,5 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'chess.dart';
+import 'data/assets_db.dart';
+
 /// Тёмная минималистичная тема в духе Lichess.
 class Palette {
   static const bg = Color(0xFF161512);
@@ -139,6 +142,63 @@ class MoveStrip extends StatelessWidget {
           );
         },
       ),
+    );
+  }
+}
+
+/// Что играли мастера в этой позиции (офлайн-выжимка Lichess Masters). Ключ — SAN от начальной позиции.
+class MastersPanel extends StatelessWidget {
+  final List<String> sans;
+  const MastersPanel({super.key, required this.sans});
+
+  @override
+  Widget build(BuildContext context) {
+    final moves = AssetsDb.instance.masters[sans.join(' ')];
+    if (moves == null || moves.isEmpty) return const SizedBox.shrink();
+    final total = moves.fold<int>(0, (a, m) => a + m.total);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('МАСТЕРА В ЭТОЙ ПОЗИЦИИ', style: TextStyle(fontSize: 12, color: Palette.dim, fontWeight: FontWeight.w600)),
+        const SizedBox(height: 6),
+        for (final m in moves.take(5))
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 3),
+            child: Row(children: [
+              SizedBox(width: 56, child: Text(ruSan(m.san), style: const TextStyle(color: Palette.textStrong, fontWeight: FontWeight.w600))),
+              SizedBox(width: 48, child: Text('${(100 * m.total / total).round()}%', style: const TextStyle(color: Palette.dim))),
+              Expanded(child: _WdlBar(m)),
+            ]),
+          ),
+      ]),
+    );
+  }
+}
+
+/// Полоса «победы белых / ничьи / победы чёрных».
+class _WdlBar extends StatelessWidget {
+  final MasterMove m;
+  const _WdlBar(this.m);
+  @override
+  Widget build(BuildContext context) {
+    Widget part(int n, Color c, Color t) => Expanded(
+          flex: n == 0 ? 0 : n,
+          child: Container(
+            height: 18,
+            color: c,
+            alignment: Alignment.center,
+            child: n * 100 ~/ (m.total == 0 ? 1 : m.total) >= 12
+                ? Text('${n * 100 ~/ m.total}', style: TextStyle(fontSize: 11, color: t))
+                : null,
+          ),
+        );
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(3),
+      child: Row(children: [
+        part(m.white, const Color(0xFFDDDDDD), Colors.black),
+        part(m.draws, const Color(0xFF777777), Colors.white),
+        part(m.black, const Color(0xFF222222), Colors.white),
+      ]),
     );
   }
 }
