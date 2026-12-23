@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../board.dart';
 import '../chess.dart';
+import '../engine.dart';
 import '../data/assets_db.dart';
 import '../logic.dart';
 import '../store.dart';
@@ -58,6 +59,12 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
                 subtitle: const Text('Задачи под ваш рейтинг'),
                 onTap: () => _open(PuzzleSession(null)),
               ),
+              ListTile(
+                leading: const Icon(Icons.person_search_outlined),
+                title: const Text('Мои ошибки'),
+                subtitle: Text(_myLine()),
+                onTap: () => _open(PuzzleSession(myMistakeTheme)),
+              ),
               const SectionLabel('ПО ТЕМАМ'),
               for (final t in themes)
                 ListTile(
@@ -68,6 +75,13 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
                 ),
             ]),
     );
+  }
+
+  String _myLine() {
+    final s = Store.instance;
+    final left = s.myPuzzles.where((l) => !s.solvedPuzzles.contains(l.split(',').first)).length;
+    if (s.myPuzzles.isEmpty) return 'Появятся после разбора ваших партий движком';
+    return 'Позиции из ваших партий, где вы ошиблись · осталось $left из ${s.myPuzzles.length}';
   }
 
   String _themeLine(String t) {
@@ -82,6 +96,9 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
 }
 
 /// Источник задач: задача дня или поток по теме.
+/// Тема-маркер задач из собственных партий.
+const myMistakeTheme = 'myMistake';
+
 class PuzzleSession {
   final String? theme;
   final bool daily;
@@ -95,6 +112,12 @@ class PuzzleSession {
   PuzzleItem? next() {
     if (daily) return seen.isEmpty ? dailyPuzzle() : null;
     final s = Store.instance;
+    if (theme == myMistakeTheme) {
+      // Сначала нерешённые (новые первыми), потом повтор уже решённых.
+      final all = [for (final l in s.myPuzzles) ?PuzzleItem.parse(l)].where((x) => !seen.contains(x.id)).toList();
+      final fresh = all.where((x) => !s.solvedPuzzles.contains(x.id)).toList();
+      return fresh.isNotEmpty ? fresh.first : (all.isEmpty ? null : all[_rnd.nextInt(all.length)]);
+    }
     return pickPuzzle(AssetsDb.instance.puzzles, s.puzzleRating,
         theme: theme, exclude: {...s.solvedPuzzles, ...seen}, seed: _rnd.nextInt(1 << 30));
   }
@@ -167,20 +190,55 @@ class _PuzzleScreenState extends State<PuzzleScreen> {
     final s = Store.instance;
     // Повторное решение задачи дня рейтинг не меняет.
     if (widget.session.daily && s.dailySolvedDay == dayKey(DateTime.now())) return;
+    if (_mine) {
+      // Свои задачи без рейтинга: он у них условный.
+      if (ok) s.solvedPuzzles.add(p!.id);
+      s.markActive();
+      ok ? sessionSolved++ : sessionFailed++;
+      s.save();
+      return;
+    }
     s.recordPuzzle(p!, ok);
     if (widget.session.daily && ok) s.dailySolvedDay = dayKey(DateTime.now());
     ok ? sessionSolved++ : sessionFailed++;
     s.save();
   }
 
-  void _onMove(String uci) {
+  bool get _mine => widget.session.theme == myMistakeTheme;
+  bool checking = false;
+
+  /// В своих задачах решение одно по движку, но равноценный ход (до 30 сантипешек хуже) тоже засчитываем.
+  Future<bool> _goodEnough(Position pos, String uci, String best) async {
+    try {
+      const lim = SearchLimits(depth: 10);
+      final a = await Stockfish.instance.search(pos.play(parseUci(uci)!).fen, lim);
+      final b = await Stockfish.instance.search(pos.play(parseUci(best)!).fen, lim);
+      final sa = a.top?.score, sb = b.top?.score;
+      // Оценки — за соперника, поэтому меньше = лучше для нас.
+      return sa != null && sb != null && sa <= sb + 30;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> _onMove(String uci) async {
     final puzzle = p!;
     final pos = positions.last;
     final expected = puzzle.moves[step];
     final m = parseUci(uci)!;
     final next = pos.play(m);
     // На последнем ходу засчитываем любой мат.
-    final ok = uci == expected || (next.isCheckmate && step == puzzle.moves.length - 1);
+    var ok = uci == expected || (next.isCheckmate && step == puzzle.moves.length - 1);
+    if (!ok && _mine && !checking) {
+      setState(() {
+        checking = true;
+        message = 'Проверяю ход…';
+        msgColor = Palette.dim;
+      });
+      ok = await _goodEnough(pos, uci, expected);
+      if (!mounted) return;
+      setState(() => checking = false);
+    }
     if (!ok) {
       _record(false);
       setState(() {
@@ -200,7 +258,11 @@ class _PuzzleScreenState extends State<PuzzleScreen> {
       _record(true);
       setState(() {
         solved = true;
-        message = failed ? 'Решено со второй попытки.' : 'Отлично! Задача решена. Рейтинг: ${Store.instance.puzzleRating}.';
+        message = failed
+            ? 'Решено со второй попытки.'
+            : _mine
+                ? 'Отлично! Так и надо было сыграть в партии.'
+                : 'Отлично! Задача решена. Рейтинг: ${Store.instance.puzzleRating}.';
         msgColor = Palette.good;
       });
     } else {
@@ -228,7 +290,9 @@ class _PuzzleScreenState extends State<PuzzleScreen> {
         ? 'Задача дня'
         : widget.session.theme == null
             ? 'Задачи'
-            : puzzleThemesRu[widget.session.theme]!;
+            : _mine
+                ? 'Мои ошибки'
+                : puzzleThemesRu[widget.session.theme]!;
     if (p == null) {
       return Scaffold(
         appBar: AppBar(title: Text(title)),
@@ -241,14 +305,16 @@ class _PuzzleScreenState extends State<PuzzleScreen> {
       );
     }
     final puzzle = p!;
-    final userTurn = !solved && positions.last.turn == userSide && step < puzzle.moves.length && step % 2 == 1;
+    final userTurn = !solved && !checking && positions.last.turn == userSide && step < puzzle.moves.length && step % 2 == 1;
     return Scaffold(
       appBar: AppBar(title: Text(title)),
       body: ListView(children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
           child: Text(
-            'Рейтинг задачи ${solved || failed ? puzzle.rating : '?'} · ваш ${Store.instance.puzzleRating}'
+            _mine
+                ? 'Позиция из вашей партии: найдите ход лучше сыгранного'
+                : 'Рейтинг задачи ${solved || failed ? puzzle.rating : '?'} · ваш ${Store.instance.puzzleRating}'
             '${widget.session.daily ? '' : ' · сессия: +$sessionSolved / −$sessionFailed'}',
             style: const TextStyle(color: Palette.dim),
           ),
@@ -265,7 +331,7 @@ class _PuzzleScreenState extends State<PuzzleScreen> {
         if (solved || failed)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: Text('Темы: ${puzzle.themes.map((t) => puzzleThemesRu[t] ?? t).join(', ')}', style: const TextStyle(color: Palette.dim)),
+            child: Text(_mine ? 'Найдено при разборе вашей партии' : 'Темы: ${puzzle.themes.map((t) => puzzleThemesRu[t] ?? t).join(', ')}', style: const TextStyle(color: Palette.dim)),
           ),
         Padding(
           padding: const EdgeInsets.all(12),

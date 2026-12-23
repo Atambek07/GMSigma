@@ -5,6 +5,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import 'analysis.dart';
+import 'chess.dart' hide File;
 import 'data/repertoire.dart';
 import 'logic.dart';
 
@@ -121,6 +123,9 @@ class Store extends ChangeNotifier {
 
   Set<String> lessonsRead = {};
 
+  /// Задачи из моих ошибок (строки в формате PuzzleItem.parse), новые первыми.
+  List<String> myPuzzles = [];
+
   /// Ошибки в дебютах из загруженных партий (JSON OpeningIssue).
   List<Map<String, dynamic>> openingIssues = [];
 
@@ -174,6 +179,7 @@ class Store extends ChangeNotifier {
     mistakeTags = Map<String, int>.from(j['mistakeTags'] as Map? ?? {});
     analyzedImported = (j['analyzedImported'] as List? ?? []).cast<String>().toSet();
     lessonsRead = (j['lessonsRead'] as List? ?? []).cast<String>().toSet();
+    myPuzzles = (j['myPuzzles'] as List? ?? []).cast<String>();
     openingIssues = [for (final e in (j['openingIssues'] as List? ?? [])) Map<String, dynamic>.from(e as Map)];
   }
 
@@ -196,6 +202,7 @@ class Store extends ChangeNotifier {
         'mistakeTags': mistakeTags,
         'analyzedImported': analyzedImported.toList(),
         'lessonsRead': lessonsRead.toList(),
+        'myPuzzles': myPuzzles,
         'openingIssues': openingIssues,
       };
 
@@ -247,6 +254,24 @@ class Store extends ChangeNotifier {
     if (solved) solvedPuzzles.add(p.id);
     puzzleRating = eloUpdate(puzzleRating, p.rating, solved ? 1 : 0, k: 24).clamp(100, 3000);
     puzzleRatingHistory.add(puzzleRating);
+    markActive();
+  }
+
+  /// Результат разбора партии: теги ошибок (один раз на партию), задачи из ошибок, кэш.
+  void applyReview(SavedGame g, List<Position> positions, List<PlyReview> r) {
+    final userSide = g.userWhite ? Side.white : Side.black;
+    if (g.review == null) {
+      for (var i = 0; i < r.length; i++) {
+        if (positions[i].turn != userSide || r[i].cls.index < MoveClass.mistake.index) continue;
+        for (final t in r[i].tags) {
+          mistakeTags[t] = (mistakeTags[t] ?? 0) + 1;
+        }
+      }
+    }
+    g.review = r.map((e) => e.toJson()).toList();
+    final known = myPuzzles.map((l) => l.split(',').first).toSet();
+    final fresh = mistakePuzzleLines(g.id, positions, g.sans, r, userSide).where((l) => !known.contains(l.split(',').first));
+    myPuzzles.insertAll(0, fresh);
     markActive();
   }
 

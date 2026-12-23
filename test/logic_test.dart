@@ -150,4 +150,19 @@ void main() {
     final weak = await Stockfish.instance.search(Chess.initial.fen, const SearchLimits(depth: 1, skill: 0));
     expect(weak.bestMove, isNotNull);
   });
+
+  test('Задачи из моих ошибок: ход соперника + лучший ответ, только мои ошибки', () {
+    final sans = ['e4', 'e5', 'Nf3', 'Nc6', 'Nxe5'];
+    final positions = replaySans(null, sans);
+    PlyReview ok() => const PlyReview(0, null, MoveClass.good, '', []);
+    final review = [ok(), ok(), ok(), ok(), const PlyReview(-300, 'f1b5', MoveClass.blunder, 'x', ['hanging'])];
+    final lines = mistakePuzzleLines('g1', positions, sans, review, Side.white);
+    expect(lines, ['my:g1:4,${positions[3].fen},b8c6 f1b5,0,myMistake']);
+    final p = PuzzleItem.parse(lines.first)!;
+    expect(posFromFen(p.fen).isLegal(parseUci(p.moves[0])!), isTrue);
+    expect(posFromFen(p.fen).play(parseUci(p.moves[0])!).isLegal(parseUci(p.moves[1])!), isTrue);
+    // Ошибки соперника задачами не становятся.
+    expect(mistakePuzzleLines('g1', positions, sans, review, Side.black), isEmpty);
+  });
 }
+

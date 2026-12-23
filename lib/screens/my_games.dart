@@ -127,6 +127,53 @@ class _MyGamesScreenState extends State<MyGamesScreen> {
     }
   }
 
+  /// Разбор последних партий целиком: ошибки идут в «Задачи → Мои ошибки» и в слабые темы.
+  Future<void> _reviewWhole() async {
+    final s = Store.instance;
+    final todo = s.imported.where((g) => g.review == null).take(20).toList();
+    if (todo.isEmpty) {
+      setState(() => status = 'Все последние партии уже разобраны.');
+      return;
+    }
+    final before = s.myPuzzles.length;
+    setState(() {
+      busy = true;
+      cancel = false;
+      progress = 0;
+      status = 'Разбираю партии целиком: 0 из ${todo.length}';
+    });
+    final eval = stockfishEvaluator(depth: 9);
+    try {
+      for (var i = 0; i < todo.length; i++) {
+        if (cancel) break;
+        final g = todo[i];
+        final positions = replaySans(null, g.sans);
+        final sans = g.sans.take(positions.length - 1).toList();
+        final r = await analyseGame(positions, sans, eval,
+            cancelled: () => cancel, isBook: (k) => AssetsDb.instance.isBook(sans, k + 1));
+        s.applyReview(g, positions, r);
+        if (mounted) {
+          setState(() {
+            progress = (i + 1) / todo.length;
+            status = 'Разбираю партии целиком: ${i + 1} из ${todo.length} · задач из ошибок: ${s.myPuzzles.length - before}';
+          });
+        }
+        if (i % 3 == 2) await s.save(importedToo: true);
+      }
+      status = 'Готово. Новых задач из ваших ошибок: ${s.myPuzzles.length - before} (Задачи → Мои ошибки).';
+    } catch (e) {
+      status = cancel ? 'Остановлено. Новых задач: ${s.myPuzzles.length - before}.' : 'Разбор прерван: $e';
+    } finally {
+      await s.save(importedToo: true);
+      if (mounted) {
+        setState(() {
+          busy = false;
+          progress = null;
+        });
+      }
+    }
+  }
+
   Future<void> _editNick(bool lichess) async {
     final s = Store.instance;
     final ctl = TextEditingController(text: lichess ? s.lichessNick : s.chesscomNick);
@@ -183,6 +230,13 @@ class _MyGamesScreenState extends State<MyGamesScreen> {
             child: FilledButton(
               onPressed: busy ? null : _analyse,
               child: Text('Найти ошибки в дебютах (${s.imported.where((g) => !s.analyzedImported.contains(g.id)).length} не проверено)'),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: OutlinedButton(
+              onPressed: busy ? null : _reviewWhole,
+              child: const Text('Разобрать 20 последних партий целиком → задачи из моих ошибок'),
             ),
           ),
         ],

@@ -1,9 +1,12 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../analysis.dart';
 import '../board.dart';
 import '../chess.dart';
+import '../data/assets_db.dart';
 import '../engine.dart';
 import '../logic.dart';
 import '../store.dart';
@@ -24,6 +27,16 @@ class BotLevel {
   int get approxElo => levelElo[n];
   SearchLimits get limits => SearchLimits(skill: skill, depth: depth, movetimeMs: movetimeMs, elo: elo);
 }
+
+/// Контроль времени: минуты на партию + добавка в секундах за ход.
+class TimeControl {
+  final int minutes;
+  final int increment;
+  const TimeControl(this.minutes, this.increment);
+  String get label => '$minutes+$increment';
+}
+
+const timeControls = <TimeControl?>[null, TimeControl(5, 3), TimeControl(10, 0), TimeControl(15, 10)];
 
 const botLevels = <BotLevel>[
   BotLevel(1, skill: 0, depth: 1, randomP: 0.45),
@@ -49,6 +62,7 @@ class _PlaySetupScreenState extends State<PlaySetupScreen> {
   int level = 3;
   String color = 'white';
   bool check = true;
+  int tcIndex = 2; // 10+0
 
   @override
   Widget build(BuildContext context) {
@@ -95,7 +109,20 @@ class _PlaySetupScreenState extends State<PlaySetupScreen> {
             value: check,
             onChanged: (v) => setState(() => check = v),
             title: const Text('Проверка перед ходом'),
-            subtitle: const Text('Подсвечивать, что атакует соперник и что у вас висит'),
+            subtitle: const Text('Подсвечивать угрозы и предупреждать о зевке до хода'),
+          ),
+          const SectionLabel('ЧАСЫ'),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: SegmentedButton<int>(
+              showSelectedIcon: false,
+              segments: [
+                for (var i = 0; i < timeControls.length; i++)
+                  ButtonSegment(value: i, label: Text(timeControls[i]?.label ?? 'Без часов')),
+              ],
+              selected: {tcIndex},
+              onSelectionChanged: (s) => setState(() => tcIndex = s.first),
+            ),
           ),
           Padding(
             padding: const EdgeInsets.all(16),
@@ -104,7 +131,7 @@ class _PlaySetupScreenState extends State<PlaySetupScreen> {
                 final white = color == 'random' ? math.Random().nextBool() : color == 'white';
                 Navigator.push(
                   context,
-                  MaterialPageRoute(builder: (_) => GameScreen(level: level, userWhite: white, checkMode: check)),
+                  MaterialPageRoute(builder: (_) => GameScreen(level: level, userWhite: white, checkMode: check, clock: timeControls[tcIndex])),
                 ).then((_) => setState(() {}));
               },
               child: const Text('Начать партию', style: TextStyle(fontSize: 17)),
@@ -155,7 +182,17 @@ class GameScreen extends StatefulWidget {
   final String? startFen;
   final String? title;
   final String? hintText;
-  const GameScreen({super.key, required this.level, required this.userWhite, this.checkMode = false, this.startFen, this.title, this.hintText});
+  final TimeControl? clock;
+  const GameScreen({
+    super.key,
+    required this.level,
+    required this.userWhite,
+    this.checkMode = false,
+    this.startFen,
+    this.title,
+    this.hintText,
+    this.clock,
+  });
 
   @override
   State<GameScreen> createState() => _GameScreenState();
@@ -173,7 +210,12 @@ class _GameScreenState extends State<GameScreen> {
   BoardArrow? hint;
   String? engineError;
   bool saved = false;
+  bool checkingMove = false;
   final _rnd = math.Random();
+  // Часы: остаток в миллисекундах, тикают у стороны, которая ходит, после первого хода.
+  int whiteMs = 0, blackMs = 0;
+  Timer? _timer;
+  DateTime _lastTick = DateTime.now();
   late final String _id = DateTime.now().millisecondsSinceEpoch.toString();
 
   BotLevel get lv => botLevels[widget.level - 1];
@@ -187,11 +229,29 @@ class _GameScreenState extends State<GameScreen> {
     positions = [posFromFen(widget.startFen)];
     checkMode = widget.checkMode;
     flipped = !widget.userWhite;
+    final c = widget.clock;
+    if (c != null) {
+      whiteMs = blackMs = c.minutes * 60000;
+      _timer = Timer.periodic(const Duration(milliseconds: 200), (_) => _tick());
+    }
     if (pos.turn != userSide) _engineMove();
+  }
+
+  void _tick() {
+    final now = DateTime.now();
+    final d = now.difference(_lastTick).inMilliseconds;
+    _lastTick = now;
+    if (widget.clock == null || over || sans.isEmpty || !mounted) return;
+    setState(() => pos.turn == Side.white ? whiteMs -= d : blackMs -= d);
+    if (whiteMs <= 0 || blackMs <= 0) {
+      // shortcut: флаг всегда поражение, без проверки «у соперника не хватает материала для мата».
+      _finish(whiteMs <= 0 ? '0-1' : '1-0', 'Время вышло');
+    }
   }
 
   @override
   void dispose() {
+    _timer?.cancel();
     // Не уведомляем слушателей прямо во время dispose — дерево виджетов заблокировано.
     Future.microtask(_save);
     super.dispose();
@@ -230,7 +290,10 @@ class _GameScreenState extends State<GameScreen> {
     final m = parseUci(uci);
     if (m == null || !pos.isLegal(m)) return;
     final (next, san) = pos.makeSan(m);
+    _tick(); // списать время до хода, затем добавка
+    final inc = (widget.clock?.increment ?? 0) * 1000;
     setState(() {
+      pos.turn == Side.white ? whiteMs += inc : blackMs += inc;
       positions.add(next);
       sans.add(san);
       ucis.add(uci);
@@ -273,10 +336,49 @@ class _GameScreenState extends State<GameScreen> {
     _save();
   }
 
-  void onUserMove(String uci) {
-    if (over || thinking || pos.turn != userSide) return;
+  Future<void> onUserMove(String uci) async {
+    if (over || thinking || checkingMove || pos.turn != userSide) return;
+    if (checkMode && !await _confirmMove(uci)) return;
+    if (over || pos.turn != userSide) return;
     _apply(uci);
     if (!over) _engineMove();
+  }
+
+  /// «Проверка перед ходом»: движок оценивает ход до того, как он сделан.
+  /// Возвращает false, если пользователь решил подумать ещё.
+  Future<bool> _confirmMove(String uci) async {
+    final m = parseUci(uci);
+    if (m == null || !pos.isLegal(m)) return false;
+    final before = pos;
+    final (after, san) = before.makeSan(m);
+    if (after.isCheckmate) return true;
+    setState(() => checkingMove = true);
+    PlyReview? r;
+    try {
+      final eval = stockfishEvaluator(depth: 10);
+      final e0 = await eval(before);
+      final e1 = await eval(after);
+      final ply = positions.length - 1;
+      final book = widget.startFen == null && AssetsDb.instance.isBook([...sans, san], sans.length + 1);
+      r = reviewPly(before, after, san, e0, e1, ply, book: book);
+    } catch (_) {
+      // Движок недоступен — не мешаем ходить.
+    } finally {
+      if (mounted) setState(() => checkingMove = false);
+    }
+    if (!mounted || r == null || r.cls.index < MoveClass.mistake.index) return mounted;
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text('${r!.cls == MoveClass.blunder ? 'Зевок' : 'Ошибка'}? ${ruSan(san)}'),
+        content: Text(r.text.isEmpty ? 'Движок считает этот ход ошибкой.' : r.text),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Подумать ещё')),
+          TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Всё равно сходить')),
+        ],
+      ),
+    );
+    return go ?? false;
   }
 
   List<String> _legalUcis() => [
@@ -388,6 +490,31 @@ class _GameScreenState extends State<GameScreen> {
     return (hl, notes.isEmpty ? 'Угроз не видно. Перед ходом проверьте шахи и взятия соперника.' : notes.join(' '));
   }
 
+  /// Часы над доской — того, кто сверху; под доской — того, кто снизу.
+  Widget _clockRow({required bool top}) {
+    final side = (top != flipped) ? Side.black : Side.white;
+    final ms = side == Side.white ? whiteMs : blackMs;
+    final running = !over && sans.isNotEmpty && pos.turn == side;
+    final t = ms < 0 ? 0 : ms;
+    final m = t ~/ 60000, sec = (t % 60000) ~/ 1000, tenth = (t % 1000) ~/ 100;
+    final text = t < 20000 ? '$m:${sec.toString().padLeft(2, '0')}.$tenth' : '$m:${sec.toString().padLeft(2, '0')}';
+    return Container(
+      alignment: Alignment.centerRight,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: running ? (t < 20000 ? Palette.bad : Palette.good) : Palette.surface,
+          borderRadius: BorderRadius.circular(4),
+        ),
+        child: Text(
+          '${side == userSide ? 'Вы' : 'Компьютер'}  $text',
+          style: TextStyle(fontSize: 20, fontFeatures: const [FontFeature.tabularFigures()], color: running ? Colors.white : Palette.textStrong),
+        ),
+      ),
+    );
+  }
+
   String _resultText() {
     final s = switch (result) {
       '1-0' => widget.userWhite ? 'Победа' : 'Поражение',
@@ -416,19 +543,23 @@ class _GameScreenState extends State<GameScreen> {
       body: ListView(
         children: [
           if (widget.hintText != null) InfoBox(widget.hintText!),
+          if (widget.clock != null) _clockRow(top: true),
           ChessBoard(
             position: pos,
             flipped: flipped,
-            movableSide: over || thinking ? null : userSide,
+            movableSide: over || thinking || checkingMove ? null : userSide,
             onMove: onUserMove,
             lastMove: last == null ? null : (last.from, last.to),
             highlights: hl,
             arrows: [?hint],
           ),
+          if (widget.clock != null) _clockRow(top: false),
           MoveStrip(labels: sans.map(ruSan).toList(), current: sans.length - 1, startPly: positions.first.ply),
           if (engineError != null) InfoBox(engineError!, color: Palette.bad),
           if (over)
             InfoBox(_resultText(), color: Palette.accent)
+          else if (checkingMove)
+            const InfoBox('Проверяю ход…', color: Palette.dim)
           else if (thinking)
             const InfoBox('Компьютер думает…', color: Palette.dim)
           else if (safetyText != null)
@@ -463,6 +594,7 @@ class _GameScreenState extends State<GameScreen> {
                         startFen: widget.startFen,
                         title: widget.title,
                         hintText: widget.hintText,
+                        clock: widget.clock,
                       ),
                     ),
                   ),

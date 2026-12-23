@@ -32,6 +32,7 @@ void main() {
   Future<void> open(WidgetTester t, Widget w) async {
     phone(t);
     await t.runAsync(() => AssetsDb.instance.load());
+    await t.pumpWidget(const SizedBox()); // новый State для каждого экрана
     await t.pumpWidget(MaterialApp(home: w));
     await t.pump(const Duration(milliseconds: 100));
     await t.pump(const Duration(seconds: 1));
@@ -54,6 +55,10 @@ void main() {
     expect(find.text('Начать партию'), findsOneWidget);
     await open(t, const GameScreen(level: 3, userWhite: true, checkMode: true));
     expect(find.text('Подсказка'), findsOneWidget);
+    await open(t, const GameScreen(level: 6, userWhite: true, clock: TimeControl(10, 0)));
+    expect(find.text('Вы  10:00'), findsOneWidget);
+    expect(find.text('Компьютер  10:00'), findsOneWidget);
+    await open(t, PuzzleScreen(session: PuzzleSession(myMistakeTheme)));
   });
 
   testWidgets('Дебюты', (t) async {

@@ -64,16 +64,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
       );
       final g = widget.game;
       final s = Store.instance;
-      // Теги ошибок для «слабых тем» считаем один раз на партию.
-      if (g.review == null) {
-        for (var i = 0; i < r.length; i++) {
-          if (positions[i].turn != userSide || r[i].cls.index < MoveClass.mistake.index) continue;
-          for (final t in r[i].tags) {
-            s.mistakeTags[t] = (s.mistakeTags[t] ?? 0) + 1;
-          }
-        }
-      }
-      g.review = r.map((e) => e.toJson()).toList();
+      s.applyReview(g, positions, r);
       s.markActive();
       await s.save(importedToo: g.source != 'bot');
       if (!mounted) return;
