@@ -1,3 +1,5 @@
+**Скачать APK:** https://github.com/Atambek07/GMSigma/releases/latest
+
 **APK:** `/home/atambek/Workspace/01_ACTIVE_PROJECTS/14_GMSigma/dist/GMSigma-1.0.0.apk`
 (та же сборка: `build/app/outputs/flutter-apk/app-release.apk`)
 
