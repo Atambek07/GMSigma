@@ -67,7 +67,8 @@ def main(rep_path, out_path):
             ucis[key + (m["san"],)] = ucis[key] + [m["uci"]]
         if moves:
             out[" ".join(key)] = ";".join(f"{m['san']}:{m['white']}:{m['draws']}:{m['black']}" for m in moves[:8])
-        if len(key) < SIDELINE_PLY:
+        # Отклонения — только от позиций репертуара, на один ход (не рекурсивно).
+        if key in wanted and len(key) < SIDELINE_PLY:
             for m in moves[:SIDELINES]:
                 child = key + (m["san"],)
                 if child not in wanted:
