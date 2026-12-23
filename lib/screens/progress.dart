@@ -150,7 +150,8 @@ class _Calendar extends StatelessWidget {
   Widget build(BuildContext context) {
     final today = DateTime.now();
     final start = DateTime(today.year, today.month, today.day).subtract(const Duration(days: 34));
-    return Wrap(spacing: 4, runSpacing: 4, children: [
+    // 7 клеток в ряду — одна неделя.
+    return Align(alignment: Alignment.centerLeft, child: SizedBox(width: 7 * 18 + 6 * 4, child: Wrap(spacing: 4, runSpacing: 4, children: [
       for (var i = 0; i < 35; i++)
         Builder(builder: (_) {
           final d = start.add(Duration(days: i));
@@ -165,6 +166,6 @@ class _Calendar extends StatelessWidget {
             ),
           );
         }),
-    ]);
+    ])));
   }
 }

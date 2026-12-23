@@ -4,6 +4,7 @@ import 'dart:io' show HttpClient, HttpException, SocketException, HttpStatus;
 
 import 'analysis.dart';
 import 'chess.dart';
+import 'data/assets_db.dart';
 import 'data/repertoire.dart';
 import 'logic.dart';
 import 'store.dart';
@@ -207,7 +208,7 @@ Future<List<OpeningIssue>> findOpeningIssues(
     final e1 = await eval(positions[i + 1]);
     prev = e1;
     if (positions[i].turn != userSide) continue;
-    final r = reviewPly(positions[i], positions[i + 1], g.sans[i], e0, e1, i);
+    final r = reviewPly(positions[i], positions[i + 1], g.sans[i], e0, e1, i, book: AssetsDb.instance.isBook(g.sans, i + 1));
     if (r.cls.index >= MoveClass.mistake.index && r.bestUci != null) {
       final san = sanOf(positions[i], r.bestUci!);
       if (san != null && !out.any((o) => o.fen == positions[i].fen)) {

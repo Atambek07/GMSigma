@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../analysis.dart';
 import '../board.dart';
 import '../chess.dart';
+import '../data/assets_db.dart';
 import '../logic.dart';
 import '../store.dart';
 import '../ui.dart';
@@ -50,6 +51,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
       progress = 0;
     });
     try {
+      await AssetsDb.instance.load();
       final r = await analyseGame(
         positions,
         sans,
@@ -58,6 +60,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
           if (mounted) setState(() => progress = d / t);
         },
         cancelled: () => cancelled,
+        isBook: widget.game.startFen == null ? (i) => AssetsDb.instance.isBook(sans, i + 1) : null,
       );
       final g = widget.game;
       final s = Store.instance;
@@ -233,9 +236,9 @@ class _ReviewScreenState extends State<ReviewScreen> {
           padding: const EdgeInsets.symmetric(vertical: 4),
           child: Row(children: [
             SizedBox(width: 90, child: Text(who)),
-            _chip('${count(MoveClass.inaccuracy, user)} неточн.', Palette.inaccuracy),
-            _chip('${count(MoveClass.mistake, user)} ошибок', Palette.mistake),
-            _chip('${count(MoveClass.blunder, user)} зевков', Palette.blunder),
+            _chip('неточн.: ${count(MoveClass.inaccuracy, user)}', Palette.inaccuracy),
+            _chip('ошибки: ${count(MoveClass.mistake, user)}', Palette.mistake),
+            _chip('зевки: ${count(MoveClass.blunder, user)}', Palette.blunder),
           ]),
         );
     return Padding(

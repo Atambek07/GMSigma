@@ -49,6 +49,9 @@ class AssetsDb {
     return null;
   }
 
+  /// Первые [n] ходов партии точно совпадают с позицией из каталога (книжный ход).
+  bool isBook(List<String> sans, int n) => n <= sans.length && _bySans.containsKey(sans.take(n).join(' '));
+
   List<OpeningName> search(String q) {
     final s = q.toLowerCase().trim();
     if (s.isEmpty) return const [];

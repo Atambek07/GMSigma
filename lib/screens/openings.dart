@@ -143,7 +143,9 @@ class _LineTrainerScreenState extends State<LineTrainerScreen> {
       setState(() {
         positions.add(positions.last.play(mv));
         idx++;
-        message = m.why.isEmpty ? 'Соперник: ${ruSan(m.san)}' : '${ruSan(m.san)}: ${m.why}';
+        final reply = m.why.isEmpty ? 'Соперник: ${ruSan(m.san)}' : '${ruSan(m.san)}: ${m.why}';
+        // Объяснение своего хода не затираем: показываем его вместе с ответом соперника.
+        message = msgColor == Palette.good ? '$message\n$reply' : reply;
         msgColor = Palette.dim;
       });
       if (done) _finish();

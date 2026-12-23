@@ -84,6 +84,7 @@ void main() {
     expect(classifyMove(0, -120), MoveClass.mistake);
     expect(classifyMove(0, -200), MoveClass.blunder);
     expect(classifyMove(900, 700), MoveClass.good); // при большом перевесе мелкие потери не важны
+    expect(classifyMove(60, 10), MoveClass.good); // шум движка в дебюте
   });
 
   test('Висящие фигуры и SAN по-русски', () {
@@ -114,6 +115,12 @@ void main() {
     db.loadOpenings(File('assets/data/openings.tsv').readAsStringSync());
     expect(db.nameFor(['d4', 'd5', 'c4', 'e6', 'Nc3'])?.name, startsWith("Queen's Gambit Declined"));
     expect(db.nameFor(['e4', 'e6', 'd4', 'd5', 'e5'])?.name, contains('French Defense'));
+    expect(db.isBook(['d4', 'd5', 'c4', 'e6'], 1), isTrue);
+    expect(db.isBook(['d4', 'd5', 'c4', 'e6'], 4), isTrue);
+    expect(db.isBook(['d4', 'd5', 'Bh6'], 3), isFalse);
+    final before = Chess.initial, after = before.play(before.parseSan('d4')!);
+    expect(reviewPly(before, after, 'd4', const PosEval(80, null, ['e2e4']), const PosEval(-10, null, []), 0, book: true).cls,
+        MoveClass.good);
     final puzzles = File('assets/data/puzzles.csv').readAsLinesSync().map(PuzzleItem.parse).whereType<PuzzleItem>().toList();
     expect(puzzles.length, greaterThan(3000));
     for (final p in puzzles.take(200)) {

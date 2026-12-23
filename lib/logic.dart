@@ -122,11 +122,14 @@ const moveClassMark = {
 
 /// Классификация по падению шансов того, кто ходил. Оценки — с точки зрения этого игрока.
 /// Пороги как у Lichess: 0.1 / 0.2 / 0.3.
+/// Дополнительно нужна потеря не меньше 60/120/200 сантипешек: SF 11 на малой глубине
+/// «шумит» на ±50 и иначе помечал бы нормальные дебютные ходы.
 MoveClass classifyMove(int before, int after) {
   final drop = winningChances(before) - winningChances(after);
-  if (drop >= 0.3) return MoveClass.blunder;
-  if (drop >= 0.2) return MoveClass.mistake;
-  if (drop >= 0.1) return MoveClass.inaccuracy;
+  final loss = before - after;
+  if (drop >= 0.3 && loss >= 200) return MoveClass.blunder;
+  if (drop >= 0.2 && loss >= 120) return MoveClass.mistake;
+  if (drop >= 0.1 && loss >= 60) return MoveClass.inaccuracy;
   return MoveClass.good;
 }
 

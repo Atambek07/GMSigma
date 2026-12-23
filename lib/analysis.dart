@@ -48,6 +48,7 @@ Future<List<PlyReview>> analyseGame(
   Evaluator eval, {
   void Function(int done, int total)? onProgress,
   bool Function()? cancelled,
+  bool Function(int ply)? isBook,
 }) async {
   final evals = <PosEval>[];
   for (var i = 0; i < positions.length; i++) {
@@ -57,13 +58,15 @@ Future<List<PlyReview>> analyseGame(
   }
   final out = <PlyReview>[];
   for (var i = 0; i < sans.length && i + 1 < positions.length; i++) {
-    out.add(reviewPly(positions[i], positions[i + 1], sans[i], evals[i], evals[i + 1], i));
+    out.add(reviewPly(positions[i], positions[i + 1], sans[i], evals[i], evals[i + 1], i, book: isBook?.call(i) ?? false));
   }
   return out;
 }
 
 /// Классификация и объяснение одного хода.
-PlyReview reviewPly(Position before, Position after, String san, PosEval eBefore, PosEval eAfter, int plyIndex) {
+/// [book] — ход из каталога дебютов: ошибкой не считается.
+PlyReview reviewPly(Position before, Position after, String san, PosEval eBefore, PosEval eAfter, int plyIndex,
+    {bool book = false}) {
   final mover = before.turn;
   final scoreBefore = eBefore.score; // за ходившего
   final scoreAfter = -eAfter.score; // за ходившего
@@ -72,7 +75,7 @@ PlyReview reviewPly(Position before, Position after, String san, PosEval eBefore
   final evalWhite = after.turn == Side.white ? eAfter.score : -eAfter.score;
 
   var cls = classifyMove(scoreBefore, scoreAfter);
-  if (best != null && best == playedUci) cls = MoveClass.good;
+  if (book || (best != null && best == playedUci)) cls = MoveClass.good;
   if (cls == MoveClass.good) return PlyReview(evalWhite, best, cls, '', const []);
 
   final tags = <String>[];
