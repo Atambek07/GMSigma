@@ -381,7 +381,7 @@ class _PuzzleScreenState extends State<PuzzleScreen> {
   @override
   Widget build(BuildContext context) {
     final title = switch (session.mode) {
-      TrainingMode.personal => 'Для вас · ${session.seen.length}/10',
+      TrainingMode.personal => 'Для вас · ${session.seen.length}/${session.limit}',
       TrainingMode.daily => 'Задача дня',
       TrainingMode.review => 'Повторение',
       TrainingMode.sprint => 'Спринт · ${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}',
@@ -424,7 +424,7 @@ class _PuzzleScreenState extends State<PuzzleScreen> {
                 ],
               ),
             ),
-          if (session.mode == TrainingMode.personal) LinearProgressIndicator(value: session.answered / 10),
+          if (session.limit case final n? when n > 0 && !session.daily) LinearProgressIndicator(value: session.answered / n),
           InfoBox(message, color: msgColor),
           Padding(
             padding: const EdgeInsets.all(12),
