@@ -104,7 +104,13 @@ double winningChances(int cp) {
   return 2 / (1 + math.exp(-0.00368208 * c)) - 1;
 }
 
-enum MoveClass { good, inaccuracy, mistake, blunder }
+// Порядок хранится в JSON. Новые классы добавляем только в конец.
+enum MoveClass {
+  good, inaccuracy, mistake, blunder;
+
+  bool get trainable => this == mistake || this == blunder;
+  bool get isError => trainable || this == inaccuracy;
+}
 
 const moveClassRu = {
   MoveClass.good: 'Хороший ход',

@@ -6,7 +6,6 @@ import 'analysis.dart';
 import 'chess.dart';
 import 'data/assets_db.dart';
 import 'data/repertoire.dart';
-import 'logic.dart';
 import 'store.dart';
 
 /// Загрузка партий по нику через публичные API Lichess и Chess.com.
@@ -209,7 +208,7 @@ Future<List<OpeningIssue>> findOpeningIssues(
     prev = e1;
     if (positions[i].turn != userSide) continue;
     final r = reviewPly(positions[i], positions[i + 1], g.sans[i], e0, e1, i, book: AssetsDb.instance.isBook(g.sans, i + 1));
-    if (r.cls.index >= MoveClass.mistake.index && r.bestUci != null) {
+    if (r.cls.trainable && r.bestUci != null) {
       final san = sanOf(positions[i], r.bestUci!);
       if (san != null && !out.any((o) => o.fen == positions[i].fen)) {
         out.add(OpeningIssue(g.id, positions[i].fen, g.sans[i], r.bestUci!, san, 'engine', openingName, i));

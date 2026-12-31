@@ -89,7 +89,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
     final r = review;
     if (r == null) return null;
     for (var i = from; i < r.length; i++) {
-      if (positions[i].turn == userSide && r[i].cls != MoveClass.good) return i;
+      if (positions[i].turn == userSide && r[i].cls.isError) return i;
     }
     return null;
   }
@@ -99,7 +99,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
     final s = Store.instance;
     var n = 0;
     for (var i = 0; i < r.length; i++) {
-      if (positions[i].turn != userSide || r[i].cls.index < MoveClass.mistake.index || r[i].bestUci == null) continue;
+      if (positions[i].turn != userSide || !r[i].cls.trainable || r[i].bestUci == null) continue;
       final best = r[i].bestUci!;
       final san = sanOf(positions[i], best);
       if (san == null) continue;
@@ -132,7 +132,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
     if (ply > 0) last = positions[ply - 1].parseSan(sans[ply - 1]) as NormalMove?;
     final cur = (r != null && ply > 0) ? r[ply - 1] : null;
     BoardArrow? bestArrow;
-    if (cur != null && cur.cls != MoveClass.good && cur.bestUci != null) {
+    if (cur != null && cur.cls.isError && cur.bestUci != null) {
       final m = parseUci(cur.bestUci!);
       if (m != null) bestArrow = BoardArrow(m.from, m.to);
     }

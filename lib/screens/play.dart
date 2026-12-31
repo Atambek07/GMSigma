@@ -392,7 +392,7 @@ class _GameScreenState extends State<GameScreen> {
     } finally {
       if (mounted) setState(() => checkingMove = false);
     }
-    if (!mounted || r == null || r.cls.index < MoveClass.mistake.index) return mounted;
+    if (!mounted || r == null || !r.cls.trainable) return mounted;
     final go = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(

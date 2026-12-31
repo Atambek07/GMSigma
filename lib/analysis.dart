@@ -139,7 +139,7 @@ List<String> mistakePuzzleLines(String gameId, List<Position> positions, List<St
   final out = <String>[];
   for (var i = 1; i < review.length && i < positions.length; i++) {
     final r = review[i];
-    if (positions[i].turn != userSide || r.cls.index < MoveClass.mistake.index || r.bestUci == null) continue;
+    if (positions[i].turn != userSide || !r.cls.trainable || r.bestUci == null) continue;
     final prev = uciOfSan(positions[i - 1], sans[i - 1]);
     if (prev == null) continue;
     out.add('my:$gameId:$i,${positions[i - 1].fen},$prev ${r.bestUci},0,myMistake');

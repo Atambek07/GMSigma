@@ -289,7 +289,7 @@ class Store extends ChangeNotifier {
     final userSide = g.userWhite ? Side.white : Side.black;
     if (g.review == null) {
       for (var i = 0; i < r.length; i++) {
-        if (positions[i].turn != userSide || r[i].cls.index < MoveClass.mistake.index) continue;
+        if (positions[i].turn != userSide || !r[i].cls.trainable) continue;
         for (final t in r[i].tags) {
           mistakeTags[t] = (mistakeTags[t] ?? 0) + 1;
         }
