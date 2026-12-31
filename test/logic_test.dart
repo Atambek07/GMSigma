@@ -143,6 +143,13 @@ void main() {
     final r = await Stockfish.instance.search(Chess.initial.fen, const SearchLimits(depth: 8));
     expect(r.bestMove, isNotNull);
     expect(Chess.initial.isLegal(parseUci(r.bestMove!)!), isTrue);
+    final evaluate = stockfishEvaluator(depth: 8, multiPv: 2);
+    expect((await evaluate(Chess.initial)).second, isNotNull);
+    const sans = ['f3', 'e5', 'g4', 'Qh4#'];
+    final review = await analyseGame(replaySans(null, sans), sans, evaluate);
+    expect(review.last.evalWhite, -10000);
+    expect(review.last.accuracy, 100);
+    expect(review[2].cls, MoveClass.blunder);
     // Мат в 1: Фxf7#.
     final mate = await Stockfish.instance
         .search('r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4', const SearchLimits(depth: 6));
