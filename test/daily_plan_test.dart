@@ -4,7 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gmsigma/daily_plan.dart';
 import 'package:gmsigma/data/assets_db.dart';
 import 'package:gmsigma/logic.dart';
+import 'package:gmsigma/screens/home.dart';
 import 'package:gmsigma/store.dart';
+import 'package:material_ui/material_ui.dart';
 
 const _fen = 'r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3';
 
@@ -66,5 +68,29 @@ void main() {
     final mine = sessionFor(PlanBlock(BlockKind.mistakes, 2, ''), shared, (_, _) {});
     expect(mine.next()!.fen, _fen);
     expect(mine.next(), isNull);
+  });
+
+  testWidgets('Главная: план одним нажатием, пропуск блока, досрочное завершение и итоги', (t) async {
+    t.view.physicalSize = const Size(1080, 2400);
+    t.view.devicePixelRatio = 2.625;
+    addTearDown(t.view.reset);
+    s.resetState();
+    await t.pumpWidget(const MaterialApp(home: HomeScreen()));
+    await t.pump(const Duration(milliseconds: 300));
+    expect(find.text('План на сегодня'), findsOneWidget);
+    await t.tap(find.text('5 мин'));
+    await t.pump();
+    await t.tap(find.text('Начать'));
+    await t.pumpAndSettle();
+    expect(find.text('План на 5 минут'), findsOneWidget);
+    expect(find.textContaining('Истории пока нет'), findsOneWidget);
+    await t.tap(find.text('Закончить на сегодня'));
+    await t.pump();
+    expect(find.text('Занятие закончено'), findsOneWidget);
+    expect(s.planDoneDay, dayKey(DateTime.now()));
+    await t.pageBack();
+    await t.pumpAndSettle();
+    expect(find.text('Итоги'), findsOneWidget);
+    expect(t.takeException(), isNull);
   });
 }

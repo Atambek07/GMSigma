@@ -2,11 +2,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../board.dart';
 import '../chess.dart';
+import '../daily_plan.dart';
 import '../data/assets_db.dart';
 import '../logic.dart';
 import '../store.dart';
 import '../ui.dart';
 import 'analysis_board.dart';
+import 'daily_plan.dart';
 import 'lessons.dart';
 import 'my_games.dart';
 import 'openings.dart';
@@ -35,6 +37,7 @@ class _HomeScreenState extends State<HomeScreen> {
   });
 
   int tab = 0;
+  int planMinutes = 10;
   final visited = {0};
   static const sections = [
     ('Главная', Icons.home_rounded),
@@ -111,6 +114,8 @@ class _HomeScreenState extends State<HomeScreen> {
     final training = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        _plan(store),
+        const SizedBox(height: 14),
         _daily(daily, solved),
         const SizedBox(height: 14),
         if (resume != null) ...[
@@ -212,6 +217,48 @@ class _HomeScreenState extends State<HomeScreen> {
             );
           },
         ),
+      ),
+    );
+  }
+
+  /// Одно нажатие — полезное занятие на 5, 10 или 20 минут из своих данных.
+  Widget _plan(Store store) {
+    final plan = todayPlan();
+    final cur = plan?.current;
+    final done = plan?.complete ?? false;
+    final text = plan == null
+        ? 'Повторы, ошибки из партий, слабые темы и дебюты — по вашим данным.'
+        : done
+        ? 'Выполнено · решено ${plan.solved} из ${plan.answered}. Завтра — новый план.'
+        : 'Блок ${plan.blocks.indexOf(cur!) + 1} из ${plan.blocks.length}: ${cur.title} · ${cur.done}/${cur.count}';
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('План на сегодня', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Palette.textStrong)),
+          const SizedBox(height: 4),
+          Text(text, style: TextStyle(color: Palette.dim)),
+          const SizedBox(height: 12),
+          if (plan == null)
+            Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              for (final m in const [5, 10, 20])
+                ChoiceChip(
+                  label: Text('$m мин'),
+                  showCheckmark: false,
+                  selected: planMinutes == m,
+                  onSelected: (_) => setState(() => planMinutes = m),
+                ),
+              FilledButton(
+                onPressed: () => _go(DailyPlanScreen(plan: buildPlan(store, planMinutes, DateTime.now()))),
+                child: const Text('Начать'),
+              ),
+            ])
+          else
+            FilledButton(
+              onPressed: () => _go(DailyPlanScreen(plan: plan)),
+              child: Text(done ? 'Итоги' : 'Продолжить'),
+            ),
+        ]),
       ),
     );
   }
