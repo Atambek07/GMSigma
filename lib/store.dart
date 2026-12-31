@@ -115,6 +115,12 @@ class Store extends ChangeNotifier {
   Map<String, ThemeStat> themeStats = {};
   Set<String> solvedPuzzles = {};
   String? dailySolvedDay;
+  String? dailyAttemptDay;
+  String? dailyId;
+  String? dailyPinDay;
+  Map<String, PuzzleRepeat> puzzleRepeats = {};
+  int sprintBest = 0;
+  int streakBest = 0;
 
   // Ошибки из разборов: категория -> количество
   Map<String, int> mistakeTags = {};
@@ -178,6 +184,15 @@ class Store extends ChangeNotifier {
     };
     solvedPuzzles = (j['solvedPuzzles'] as List? ?? []).cast<String>().toSet();
     dailySolvedDay = j['dailySolvedDay'] as String?;
+    dailyAttemptDay = j['dailyAttemptDay'] as String?;
+    dailyId = j['dailyId'] as String?;
+    dailyPinDay = j['dailyPinDay'] as String?;
+    sprintBest = j['sprintBest'] as int? ?? 0;
+    streakBest = j['streakBest'] as int? ?? 0;
+    puzzleRepeats = {
+      for (final e in (j['puzzleRepeats'] as Map? ?? {}).entries)
+        e.key as String: PuzzleRepeat((e.value['stage'] as int).clamp(0, srsIntervals.length - 1), e.value['due'] as String),
+    };
     mistakeTags = Map<String, int>.from(j['mistakeTags'] as Map? ?? {});
     analyzedImported = (j['analyzedImported'] as List? ?? []).cast<String>().toSet();
     lessonsRead = (j['lessonsRead'] as List? ?? []).cast<String>().toSet();
@@ -202,6 +217,14 @@ class Store extends ChangeNotifier {
         'themeStats': {for (final e in themeStats.entries) e.key: e.value.toJson()},
         'solvedPuzzles': solvedPuzzles.toList(),
         'dailySolvedDay': dailySolvedDay,
+        'dailyAttemptDay': dailyAttemptDay,
+        'dailyId': dailyId,
+        'dailyPinDay': dailyPinDay,
+        'sprintBest': sprintBest,
+        'streakBest': streakBest,
+        'puzzleRepeats': {
+          for (final e in puzzleRepeats.entries) e.key: {'stage': e.value.stage, 'due': e.value.due},
+        },
         'mistakeTags': mistakeTags,
         'analyzedImported': analyzedImported.toList(),
         'lessonsRead': lessonsRead.toList(),
@@ -257,6 +280,12 @@ class Store extends ChangeNotifier {
     await save(importedToo: true);
   }
 
+  @visibleForTesting
+  void resetState() {
+    _fromJson({});
+    imported = [];
+  }
+
   void markActive() => activeDays.add(dayKey(DateTime.now()));
 
   int get streak => currentStreak(activeDays, DateTime.now());
@@ -275,16 +304,28 @@ class Store extends ChangeNotifier {
     }
   }
 
-  void recordPuzzle(PuzzleItem p, bool solved) {
+  int get duePuzzles => puzzleRepeats.values.where((r) => r.ready(DateTime.now())).length;
+
+  void recordPuzzle(PuzzleItem p, bool solved, {bool rated = true, DateTime? today}) {
+    final previous = puzzleRepeats[p.id];
+    final next = PuzzleRepeat.answer(previous, solved, today ?? DateTime.now());
+    if (next == null) {
+      puzzleRepeats.remove(p.id);
+    } else {
+      puzzleRepeats[p.id] = next;
+    }
+    markActive();
+    final first = previous == null && !solvedPuzzles.contains(p.id);
+    if (solved) solvedPuzzles.add(p.id);
+    if (!first || p.rating <= 0) return;
     for (final t in p.themes) {
       final s = themeStats.putIfAbsent(t, ThemeStat.new);
       s.attempts++;
       if (solved) s.solved++;
     }
-    if (solved) solvedPuzzles.add(p.id);
+    if (!rated) return;
     puzzleRating = eloUpdate(puzzleRating, p.rating, solved ? 1 : 0, k: 24).clamp(100, 3000);
     puzzleRatingHistory.add(puzzleRating);
-    markActive();
   }
 
   /// Результат разбора партии: теги ошибок (один раз на партию), задачи из ошибок, кэш.
