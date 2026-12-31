@@ -1,21 +1,18 @@
-import 'dart:math' as math;
+import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
 import '../board.dart';
 import '../chess.dart';
 import '../engine.dart';
+import 'review.dart';
 import '../data/assets_db.dart';
 import '../logic.dart';
 import '../store.dart';
 import '../ui.dart';
+import '../training.dart';
 
-PuzzleItem? dailyPuzzle() {
-  final db = AssetsDb.instance;
-  if (db.puzzles.isEmpty) return null;
-  // Задача дня не зависит от уже решённых: одна и та же весь день.
-  return pickPuzzle(db.puzzles, Store.instance.puzzleRating, seed: daySeed(DateTime.now()));
-}
+export '../training.dart';
 
 class PuzzlesScreen extends StatefulWidget {
   const PuzzlesScreen({super.key});
@@ -37,50 +34,115 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
     final s = Store.instance;
     final db = AssetsDb.instance;
     const themeIcons = {
-      'fork': Icons.call_split, 'pin': Icons.link, 'mateIn1': Icons.looks_one_outlined,
-      'mateIn2': Icons.looks_two_outlined, 'hangingPiece': Icons.warning_amber,
-      'skewer': Icons.trending_flat, 'discoveredAttack': Icons.open_in_full, 'backRankMate': Icons.view_week_outlined,
+      'fork': Icons.call_split,
+      'pin': Icons.link,
+      'mateIn1': Icons.looks_one_outlined,
+      'mateIn2': Icons.looks_two_outlined,
+      'hangingPiece': Icons.warning_amber,
+      'skewer': Icons.trending_flat,
+      'discoveredAttack': Icons.open_in_full,
+      'backRankMate': Icons.view_week_outlined,
     };
     final themes = puzzleThemesRu.keys.toList();
+    final focus = s.focusThemes.map((t) => puzzleThemesRu[t]!).join(', ');
+    final fresh = s.myPuzzles.where((l) {
+      final id = l.split(',').first;
+      return !s.solvedPuzzles.contains(id) && !s.puzzleRepeats.containsKey(id);
+    }).length;
     return Scaffold(
       appBar: AppBar(title: const Text('Задачи')),
       body: db.puzzles.isEmpty
           ? const Center(child: CircularProgressIndicator())
-          : PageList(padding: const EdgeInsets.only(bottom: 24), children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
-                child: Card(child: Padding(padding: const EdgeInsets.all(18), child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const Text('Ваш рейтинг', style: TextStyle(color: Palette.dim)),
-                    Text('${s.puzzleRating}', style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w800)),
-                    Text('Решено задач · ${s.solvedPuzzles.length}', style: const TextStyle(color: Palette.dim)),
-                    const SizedBox(height: 10),
-                    FilledButton.icon(icon: const Icon(Icons.shuffle), label: const Text('Решать по рейтингу'),
-                      onPressed: () => _open(PuzzleSession(null))),
-                  ]))),
-              ),
-              ListTile(
-                leading: const Icon(Icons.today),
-                title: const Text('Задача дня'),
-                subtitle: Text(s.dailySolvedDay == dayKey(DateTime.now()) ? 'Решена сегодня' : 'Не решена'),
-                onTap: () => _open(PuzzleSession.daily()),
-              ),
-              ListTile(
-                leading: const Icon(Icons.person_search_outlined),
-                title: const Text('Мои ошибки'),
-                subtitle: Text(_myLine()),
-                onTap: () => _open(PuzzleSession(myMistakeTheme)),
-              ),
-              const SectionLabel('ПО ТЕМАМ'),
-              for (final t in themes)
-                ListTile(
-                  leading: Icon(themeIcons[t] ?? Icons.extension_outlined),
-                  title: Text(puzzleThemesRu[t]!),
-                  subtitle: Text(_themeLine(t)),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => _open(PuzzleSession(t)),
+          : PageList(
+              padding: const EdgeInsets.only(bottom: 24),
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+                  child: Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(18),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Рейтинг задач · ${s.puzzleRating}',
+                            style: const TextStyle(color: Palette.accent, fontWeight: FontWeight.w700),
+                          ),
+                          const SizedBox(height: 8),
+                          const Text('Тренировка для вас', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+                          const SizedBox(height: 6),
+                          Text(
+                            [
+                              if (fresh > 0) 'Новых позиций из партий · $fresh',
+                              if (s.duePuzzles > 0) 'Пора повторить · ${s.duePuzzles}',
+                              if (focus.isNotEmpty) 'В фокусе — $focus',
+                              if (focus.isEmpty) 'Сложность меняется после каждого ответа.',
+                            ].join('\n'),
+                            style: const TextStyle(color: Palette.dim),
+                          ),
+                          const SizedBox(height: 14),
+                          SizedBox(
+                            width: double.infinity,
+                            child: FilledButton.icon(
+                              icon: const Icon(Icons.play_arrow_rounded),
+                              label: const Text('Начать · 10 задач'),
+                              onPressed: () => _open(PuzzleSession(null, mode: TrainingMode.personal)),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
-            ]),
+                if (s.duePuzzles > 0)
+                  ListTile(
+                    leading: const Icon(Icons.replay),
+                    title: Text('Повторить ошибки · ${s.duePuzzles}'),
+                    subtitle: const Text('На сегодня · без изменения рейтинга'),
+                    onTap: () => _open(PuzzleSession(null, mode: TrainingMode.review)),
+                  ),
+                ListTile(
+                  leading: const Icon(Icons.shuffle),
+                  title: const Text('Решать по рейтингу'),
+                  subtitle: Text('Без ограничения · решено ${s.solvedPuzzles.length}'),
+                  onTap: () => _open(PuzzleSession(null)),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.today),
+                  title: const Text('Задача дня'),
+                  subtitle: Text(s.dailySolvedDay == dayKey(DateTime.now()) ? 'Решена сегодня' : 'Не решена'),
+                  onTap: () => _open(PuzzleSession.daily()),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.person_search_outlined),
+                  title: const Text('Мои ошибки'),
+                  subtitle: Text(_myLine()),
+                  onTap: () => _open(PuzzleSession(myMistakeTheme)),
+                ),
+                const SectionLabel('БЕЗ ИЗМЕНЕНИЯ РЕЙТИНГА'),
+                ListTile(
+                  leading: const Icon(Icons.timer_outlined),
+                  title: const Text('Спринт · 3 минуты'),
+                  subtitle: Text('Сколько успеете решить · рекорд ${s.sprintBest}'),
+                  onTap: () => _open(PuzzleSession(null, mode: TrainingMode.sprint)),
+                ),
+                ListTile(
+                  leading: const Icon(Icons.local_fire_department, color: Palette.warn),
+                  title: const Text('До первой ошибки'),
+                  subtitle: Text('Лучшая серия · ${s.streakBest}'),
+                  onTap: () => _open(PuzzleSession(null, mode: TrainingMode.streak)),
+                ),
+                const SectionLabel('ПО ТЕМАМ'),
+                for (final t in themes)
+                  ListTile(
+                    leading: Icon(themeIcons[t] ?? Icons.extension_outlined),
+                    title: Text(puzzleThemesRu[t]!),
+                    subtitle: Text(_themeLine(t)),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => _open(PuzzleSession(t)),
+                  ),
+              ],
+            ),
     );
   }
 
@@ -98,36 +160,10 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
     return '$count задач · решено ${st.solved} из ${st.attempts} (${(100 * st.solved / st.attempts).round()}%)';
   }
 
-  void _open(PuzzleSession session) =>
-      Navigator.push(context, MaterialPageRoute(builder: (_) => PuzzleScreen(session: session))).then((_) => setState(() {}));
-}
-
-/// Источник задач: задача дня или поток по теме.
-/// Тема-маркер задач из собственных партий.
-const myMistakeTheme = 'myMistake';
-
-class PuzzleSession {
-  final String? theme;
-  final bool daily;
-  final Set<String> seen = {};
-  final _rnd = math.Random();
-  PuzzleSession(this.theme) : daily = false;
-  PuzzleSession.daily()
-      : theme = null,
-        daily = true;
-
-  PuzzleItem? next() {
-    if (daily) return seen.isEmpty ? dailyPuzzle() : null;
-    final s = Store.instance;
-    if (theme == myMistakeTheme) {
-      // Сначала нерешённые (новые первыми), потом повтор уже решённых.
-      final all = [for (final l in s.myPuzzles) ?PuzzleItem.parse(l)].where((x) => !seen.contains(x.id)).toList();
-      final fresh = all.where((x) => !s.solvedPuzzles.contains(x.id)).toList();
-      return fresh.isNotEmpty ? fresh.first : (all.isEmpty ? null : all[_rnd.nextInt(all.length)]);
-    }
-    return pickPuzzle(AssetsDb.instance.puzzles, s.puzzleRating,
-        theme: theme, exclude: {...s.solvedPuzzles, ...seen}, seed: _rnd.nextInt(1 << 30));
-  }
+  void _open(PuzzleSession session) => Navigator.push(
+    context,
+    MaterialPageRoute(builder: (_) => PuzzleScreen(session: session)),
+  ).then((_) => setState(() {}));
 }
 
 class PuzzleScreen extends StatefulWidget {
@@ -148,7 +184,36 @@ class _PuzzleScreenState extends State<PuzzleScreen> {
   Color msgColor = Palette.accent;
   (Square, Square)? last;
   BoardArrow? arrow;
-  int sessionSolved = 0, sessionFailed = 0;
+  PuzzleSession get session => widget.session;
+  bool loaded = false;
+  bool finished = false;
+  Timer? ticker;
+  DateTime? deadline;
+  int seconds = 180;
+  int delta = 0;
+  bool get expired => deadline != null && !DateTime.now().isBefore(deadline!);
+
+  @override
+  void dispose() {
+    ticker?.cancel();
+    super.dispose();
+  }
+
+  void _finish() {
+    ticker?.cancel();
+    if (mounted) setState(() => finished = true);
+  }
+
+  void _startSprint() {
+    deadline = DateTime.now().add(const Duration(minutes: 3));
+    ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (expired) {
+        _finish();
+      } else {
+        setState(() => seconds = (deadline!.difference(DateTime.now()).inMilliseconds / 1000).ceil().clamp(0, 180));
+      }
+    });
+  }
 
   @override
   void initState() {
@@ -157,11 +222,15 @@ class _PuzzleScreenState extends State<PuzzleScreen> {
   }
 
   void _load() {
-    final next = widget.session.next();
-    if (!mounted) return;
+    if (!mounted || finished) return;
+    if (expired) return _finish();
+    final next = session.next();
+    loaded = true;
+    if (next == null) return _finish();
+    if (session.mode == TrainingMode.sprint && ticker == null) _startSprint();
     setState(() {
       p = next;
-      if (next == null) return;
+      delta = 0;
       widget.session.seen.add(next.id);
       positions = [posFromFen(next.fen)];
       step = 0;
@@ -174,14 +243,15 @@ class _PuzzleScreenState extends State<PuzzleScreen> {
       message = 'Ход ${side == Side.white ? 'белых' : 'чёрных'}. Найдите лучший ход.';
       msgColor = Palette.accent;
     });
-    if (next != null) _opponentMove(delayMs: 600);
+    _opponentMove(delayMs: session.competitive ? 120 : 500);
   }
 
   Side get userSide => positions.first.turn.opposite;
 
   void _opponentMove({int delayMs = 400}) {
+    final current = p;
     Future<void>.delayed(Duration(milliseconds: delayMs), () {
-      if (!mounted || p == null || step >= p!.moves.length) return;
+      if (!mounted || finished || current != p || p == null || step >= p!.moves.length || step.isOdd) return;
       final m = parseUci(p!.moves[step])!;
       setState(() {
         positions.add(positions.last.play(m));
@@ -195,23 +265,30 @@ class _PuzzleScreenState extends State<PuzzleScreen> {
     if (recorded || p == null) return;
     recorded = true;
     final s = Store.instance;
-    // Повторное решение задачи дня рейтинг не меняет.
-    if (widget.session.daily && s.dailySolvedDay == dayKey(DateTime.now())) return;
-    if (_mine) {
-      // Свои задачи без рейтинга: он у них условный.
-      if (ok) s.solvedPuzzles.add(p!.id);
-      s.markActive();
-      ok ? sessionSolved++ : sessionFailed++;
-      s.save();
-      return;
+    final today = dayKey(DateTime.now());
+    session.answer(p!, ok);
+    if (session.daily) {
+      if (s.dailySolvedDay == today || s.dailyAttemptDay == today) {
+        if (ok) {
+          s.dailySolvedDay = today;
+          s.save();
+        }
+        return;
+      }
+      s.dailyAttemptDay = today;
+      s.dailyId = p!.id;
+      if (ok) s.dailySolvedDay = today;
     }
-    s.recordPuzzle(p!, ok);
-    if (widget.session.daily && ok) s.dailySolvedDay = dayKey(DateTime.now());
-    ok ? sessionSolved++ : sessionFailed++;
+    final old = s.puzzleRating;
+    s.recordPuzzle(p!, ok, rated: session.rated);
+    delta = s.puzzleRating - old;
+    session.ratingDelta += delta;
+    if (session.mode == TrainingMode.streak && session.solved > s.streakBest) s.streakBest = session.solved;
+    if (session.mode == TrainingMode.sprint && session.solved > s.sprintBest) s.sprintBest = session.solved;
     s.save();
   }
 
-  bool get _mine => widget.session.theme == myMistakeTheme;
+  bool get _mine => p?.themes.contains(myMistakeTheme) ?? false;
   bool checking = false;
 
   /// В своих задачах решение одно по движку, но равноценный ход (до 30 сантипешек хуже) тоже засчитываем.
@@ -229,6 +306,8 @@ class _PuzzleScreenState extends State<PuzzleScreen> {
   }
 
   Future<void> _onMove(String uci) async {
+    if (finished || checking || solved || step.isEven) return;
+    if (expired) return _finish();
     final puzzle = p!;
     final pos = positions.last;
     final expected = puzzle.moves[step];
@@ -243,11 +322,13 @@ class _PuzzleScreenState extends State<PuzzleScreen> {
         msgColor = Palette.dim;
       });
       ok = await _goodEnough(pos, uci, expected);
-      if (!mounted) return;
+      if (!mounted || finished || p != puzzle) return;
       setState(() => checking = false);
     }
     if (!ok) {
       _record(false);
+      if (session.mode == TrainingMode.streak) return _finish();
+      if (session.mode == TrainingMode.sprint) return _load();
       setState(() {
         failed = true;
         message = 'Неверно. Попробуйте ещё раз или посмотрите решение.';
@@ -263,13 +344,14 @@ class _PuzzleScreenState extends State<PuzzleScreen> {
     });
     if (step >= puzzle.moves.length) {
       _record(true);
+      if (session.competitive) return _load();
       setState(() {
         solved = true;
         message = failed
-            ? 'Решено со второй попытки.'
+            ? 'Решено с повторной попытки.'
             : _mine
-                ? 'Отлично! Так и надо было сыграть в партии.'
-                : 'Отлично! Задача решена. Рейтинг: ${Store.instance.puzzleRating}.';
+            ? 'Отлично! Так и надо было сыграть в партии.'
+            : 'Верно! Задача решена.';
         msgColor = Palette.good;
       });
     } else {
@@ -285,6 +367,7 @@ class _PuzzleScreenState extends State<PuzzleScreen> {
     _record(false);
     final m = parseUci(p!.moves[step])!;
     setState(() {
+      failed = true;
       arrow = BoardArrow(m.from, m.to);
       message = 'Решение: ${ruSan(sanOf(positions.last, p!.moves[step]) ?? '')}. Сыграйте этот ход.';
       msgColor = Palette.warn;
@@ -293,26 +376,26 @@ class _PuzzleScreenState extends State<PuzzleScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final title = widget.session.daily
-        ? 'Задача дня'
-        : widget.session.theme == null
-            ? 'Задачи'
-            : _mine
-                ? 'Мои ошибки'
-                : puzzleThemesRu[widget.session.theme]!;
-    if (p == null) {
+    final title = switch (session.mode) {
+      TrainingMode.personal => 'Для вас · ${session.seen.length}/10',
+      TrainingMode.daily => 'Задача дня',
+      TrainingMode.review => 'Повторение',
+      TrainingMode.sprint => 'Спринт · ${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}',
+      TrainingMode.streak => 'Серия · ${session.solved}',
+      TrainingMode.retry => 'Работа над ошибками',
+      TrainingMode.practice =>
+        session.theme == myMistakeTheme ? 'Мои ошибки' : puzzleThemesRu[session.theme] ?? 'Задачи',
+    };
+    if (finished) return _summary();
+    if (!loaded || p == null) {
       return Scaffold(
         appBar: AppBar(title: Text(title)),
-        body: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Text(widget.session.seen.isEmpty ? 'Загрузка…' : 'Задачи закончились.', textAlign: TextAlign.center),
-          ),
-        ),
+        body: const Center(child: CircularProgressIndicator()),
       );
     }
     final puzzle = p!;
-    final userTurn = !solved && !checking && positions.last.turn == userSide && step < puzzle.moves.length && step % 2 == 1;
+    final userTurn =
+        !solved && !checking && positions.last.turn == userSide && step < puzzle.moves.length && step % 2 == 1;
     return Scaffold(
       appBar: AppBar(title: Text(title)),
       body: BoardLayout(
@@ -325,30 +408,132 @@ class _PuzzleScreenState extends State<PuzzleScreen> {
           arrows: [?arrow],
         ),
         children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-          child: Text(
-            _mine
-                ? 'Позиция из вашей партии: найдите ход лучше сыгранного'
-                : 'Рейтинг задачи ${solved || failed ? puzzle.rating : '?'} · ваш ${Store.instance.puzzleRating}'
-            '${widget.session.daily ? '' : ' · сессия: +$sessionSolved / −$sessionFailed'}',
-            style: const TextStyle(color: Palette.dim),
-          ),
-        ),
-        InfoBox(message, color: msgColor),
-        if (solved || failed)
+          if (!session.daily)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              child: Wrap(
+                spacing: 10,
+                runSpacing: 4,
+                children: [
+                  Text('Верно ${session.solved}   ·   Ошибок ${session.missed.length}'),
+                  if (session.reason.isNotEmpty) Text(session.reason, style: const TextStyle(color: Palette.dim)),
+                ],
+              ),
+            ),
+          if (session.mode == TrainingMode.personal) LinearProgressIndicator(value: session.answered / 10),
+          InfoBox(message, color: msgColor),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: Text(_mine ? 'Найдено при разборе вашей партии' : 'Темы: ${puzzle.themes.map((t) => puzzleThemesRu[t] ?? t).join(', ')}', style: const TextStyle(color: Palette.dim)),
+            padding: const EdgeInsets.all(12),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                if (!session.competitive && !solved)
+                  OutlinedButton(onPressed: userTurn ? _showSolution : null, child: const Text('Решение')),
+                if (!session.daily && !session.competitive && (solved || failed))
+                  FilledButton(
+                    onPressed: checking ? null : _load,
+                    child: Text(session.answered == session.limit ? 'Итоги' : 'Следующая'),
+                  ),
+                if (!session.daily && session.answered > 0)
+                  TextButton(onPressed: checking ? null : _finish, child: const Text('Завершить')),
+              ],
+            ),
           ),
-        Padding(
-          padding: const EdgeInsets.all(12),
-          child: Wrap(spacing: 8, runSpacing: 8, children: [
-            if (!solved) OutlinedButton(onPressed: userTurn ? _showSolution : null, child: const Text('Решение')),
-            if (!widget.session.daily && (solved || failed)) FilledButton(onPressed: _load, child: const Text('Следующая')),
-          ]),
-        ),
-      ]),
+          if (recorded) _feedback(puzzle),
+        ],
+      ),
+    );
+  }
+
+  Widget _feedback(PuzzleItem puzzle) {
+    final s = Store.instance;
+    final source = s.puzzleSource(puzzle.id);
+    final next = s.puzzleRepeats[puzzle.id];
+    final best = sanOf(positions[1], puzzle.moves[1]);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (source != null) ...[
+            Text(
+              'В партии вы сыграли ${ruSan(source.game.sans[source.ply])}. Выбор движка — ${ruSan(best ?? puzzle.moves[1])}.',
+            ),
+            if (source.review?.text.isNotEmpty ?? false)
+              Text(source.review!.text, style: const TextStyle(color: Palette.dim)),
+            TextButton(
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => ReviewScreen(game: source.game, initialPly: source.ply + 1),
+                ),
+              ),
+              child: const Text('Открыть ход в партии'),
+            ),
+          ] else if (!_mine) ...[
+            Text(
+              'Задача ${puzzle.rating} · ваш рейтинг ${s.puzzleRating}${delta == 0 ? '' : ' (${delta > 0 ? '+' : ''}$delta)'}',
+            ),
+            Text(
+              puzzle.themes.map((t) => puzzleThemesRu[t] ?? t).join(' · '),
+              style: const TextStyle(color: Palette.dim),
+            ),
+          ],
+          if (next != null) Text('Повторение · ${next.due}', style: const TextStyle(color: Palette.accent)),
+        ],
+      ),
+    );
+  }
+
+  Widget _summary() {
+    final n = session.answered;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Итоги тренировки')),
+      body: PageList(
+        padding: const EdgeInsets.all(18),
+        children: [
+          if (n == 0)
+            Text(
+              session.theme == myMistakeTheme
+                  ? 'Пока нет позиций. Разберите свою партию движком, чтобы потренировать ошибки.'
+                  : 'Сейчас нет задач для этого режима.',
+            )
+          else ...[
+            Text('${session.solved} из $n', style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w800)),
+            const Text('Решено с первой попытки'),
+            const SizedBox(height: 14),
+            LinearProgressIndicator(value: session.solved / n, minHeight: 8),
+            const SizedBox(height: 18),
+            if (session.rated && session.theme != myMistakeTheme)
+              Text(
+                'Рейтинг ${Store.instance.puzzleRating} · ${session.ratingDelta > 0 ? '+' : ''}${session.ratingDelta}',
+              ),
+            if (session.competitive)
+              Text(
+                'Рекорд · ${session.mode == TrainingMode.sprint ? Store.instance.sprintBest : Store.instance.streakBest}',
+              ),
+            if (session.missed.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: () => Navigator.pushReplacement(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => PuzzleScreen(
+                      session: PuzzleSession(null, mode: TrainingMode.retry, retry: session.missed),
+                    ),
+                  ),
+                ),
+                child: Text('Разобрать ошибки · ${session.missed.length}'),
+              ),
+              const SizedBox(height: 10),
+              const Text('Пропущенные позиции вернутся в повторение завтра.', style: TextStyle(color: Palette.dim)),
+            ],
+          ],
+          const SizedBox(height: 18),
+          OutlinedButton(onPressed: () => Navigator.pop(context), child: const Text('Готово')),
+        ],
+      ),
     );
   }
 }

@@ -28,7 +28,8 @@ Color _color(MoveClass c) => switch (c) {
 
 class ReviewScreen extends StatefulWidget {
   final SavedGame game;
-  const ReviewScreen({super.key, required this.game});
+  final int? initialPly;
+  const ReviewScreen({super.key, required this.game, this.initialPly});
   @override
   State<ReviewScreen> createState() => _ReviewScreenState();
 }
@@ -63,7 +64,11 @@ class _ReviewScreenState extends State<ReviewScreen> {
       if (positions[i].turn != userSide || !result[i].cls.isError) continue;
       if (worst == null || (result[i].accuracy ?? 100) < (result[worst].accuracy ?? 100)) worst = i;
     }
-    if (worst != null) ply = worst + 1;
+    if (widget.initialPly != null) {
+      ply = widget.initialPly!.clamp(0, positions.length - 1);
+    } else if (worst != null) {
+      ply = worst + 1;
+    }
   }
 
   @override
