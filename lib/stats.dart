@@ -61,6 +61,35 @@ List<SavedGame> filterGames(Store s, StatsFilter f, DateTime now) {
   ];
 }
 
+/// Итоги одной разобранной партии. Кэш привязан к самому списку разбора: новый разбор — новый расчёт.
+class _GameSummary {
+  final phases = <String, (double, int)>{};
+  final blunders = <int>[], missedMates = <int>[], materialLosses = <int>[];
+}
+
+final _summaries = Expando<_GameSummary>();
+
+_GameSummary _summary(SavedGame g, List<Map<String, dynamic>> review) => _summaries[review] ??= () {
+  final out = _GameSummary();
+  final positions = replaySans(g.startFen, g.sans);
+  final userSide = g.userWhite ? Side.white : Side.black;
+  for (var i = 0; i < review.length && i < positions.length - 1; i++) {
+    if (positions[i].turn != userSide) continue;
+    final r = PlyReview.fromJson(review[i]);
+    // Неизвестная точность старого разбора не равна нулю: такие ходы пропускаем.
+    if (r.accuracy != null) {
+      final endgame = material(positions[i], Side.white) + material(positions[i], Side.black) <= 26;
+      final phase = endgame ? 'Эндшпиль' : i < 20 ? 'Дебют' : 'Миттельшпиль';
+      final (sum, n) = out.phases[phase] ?? (0.0, 0);
+      out.phases[phase] = (sum + r.accuracy!, n + 1);
+    }
+    if (r.cls == MoveClass.blunder) out.blunders.add(i);
+    if (r.tags.contains('missedMate')) out.missedMates.add(i);
+    if (r.cls.trainable && r.tags.contains('hanging')) out.materialLosses.add(i);
+  }
+  return out;
+}();
+
 GameStats gameStats(List<SavedGame> games, String Function(SavedGame) openingOf) {
   final st = GameStats();
   for (final g in games) {
@@ -75,24 +104,15 @@ GameStats gameStats(List<SavedGame> games, String Function(SavedGame) openingOf)
     final review = g.review;
     if (review == null) continue;
     st.reviewed++;
-    final positions = replaySans(g.startFen, g.sans);
-    final userSide = g.userWhite ? Side.white : Side.black;
-    for (var i = 0; i < review.length && i < positions.length - 1; i++) {
-      if (positions[i].turn != userSide) continue;
-      final r = PlyReview.fromJson(review[i]);
-      final ref = (game: g, ply: i);
-      // Неизвестная точность старого разбора не равна нулю: такие ходы пропускаем.
-      if (r.accuracy != null) {
-        final endgame = material(positions[i], Side.white) + material(positions[i], Side.black) <= 26;
-        final phase = endgame ? 'Эндшпиль' : i < 20 ? 'Дебют' : 'Миттельшпиль';
-        st.phases[phase]!
-          ..sum += r.accuracy!
-          ..n += 1;
-      }
-      if (r.cls == MoveClass.blunder) st.blunders.add(ref);
-      if (r.tags.contains('missedMate')) st.missedMates.add(ref);
-      if (r.cls.trainable && r.tags.contains('hanging')) st.materialLosses.add(ref);
+    final sum = _summary(g, review);
+    for (final e in sum.phases.entries) {
+      st.phases[e.key]!
+        ..sum += e.value.$1
+        ..n += e.value.$2;
     }
+    st.blunders.addAll([for (final i in sum.blunders) (game: g, ply: i)]);
+    st.missedMates.addAll([for (final i in sum.missedMates) (game: g, ply: i)]);
+    st.materialLosses.addAll([for (final i in sum.materialLosses) (game: g, ply: i)]);
   }
   return st;
 }
