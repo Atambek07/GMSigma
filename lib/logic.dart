@@ -188,14 +188,28 @@ class PuzzleItem {
 PuzzleItem? pickPuzzle(List<PuzzleItem> all, int rating, {String? theme, Set<String> exclude = const {}, required int seed}) {
   final pool = all.where((p) => (theme == null || p.themes.contains(theme)) && !exclude.contains(p.id)).toList();
   if (pool.isEmpty) return null;
-  for (final window in [100, 200, 400, 2000]) {
-    final near = pool.where((p) => (p.rating - rating).abs() <= window).toList();
-    if (near.length >= 5 || window == 2000) {
-      final list = near.isEmpty ? pool : near;
-      return list[seed.abs() % list.length];
-    }
+  // Даже у границ базы берём ближайший диапазон, а не случайную задачу из всей базы.
+  final distance = pool.map((p) => (p.rating - rating).abs()).reduce(math.min);
+  final window = math.max(100, distance + 50);
+  final near = pool.where((p) => (p.rating - rating).abs() <= window).toList();
+  return near[seed.abs() % near.length];
+}
+
+class PuzzleRepeat {
+  final int stage;
+  final String due;
+  const PuzzleRepeat(this.stage, this.due);
+
+  bool ready(DateTime now) => due.compareTo(dayKey(now)) <= 0;
+
+  static PuzzleRepeat? answer(PuzzleRepeat? old, bool ok, DateTime now) {
+    if (ok && old == null) return null;
+    if (ok && !old!.ready(now)) return old;
+    final stage = ok ? old!.stage + 1 : 0;
+    if (stage >= srsIntervals.length) return null;
+    final d = DateTime(now.year, now.month, now.day + srsIntervals[stage]);
+    return PuzzleRepeat(stage, dayKey(d));
   }
-  return pool.first;
 }
 
 /// Стабильный seed для задачи дня.
