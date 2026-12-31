@@ -80,6 +80,7 @@ void main() {
       expect(t.takeException(), isNull);
       expect(find.byType(ChessBoard), findsOneWidget);
     }
+    expect(find.textContaining('В вашем репертуаре здесь — Сc4'), findsOneWidget);
     await t.ensureVisible(find.text('Переиграть ход'));
     await t.tap(find.text('Переиграть ход'));
     await t.pumpAndSettle();
@@ -96,6 +97,16 @@ void main() {
     expect(find.text('70.0%'), findsOneWidget);
     expect(find.text('100.0%'), findsOneWidget);
     expect(game.sans.last, 'Nxe5');
+  });
+
+  testWidgets('Фокус разбора на своей самой дорогой ошибке за чёрных', (t) async {
+    final game = SavedGame(id: 'focus', date: DateTime(2027), sans: ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4'],
+        userWhite: false, review: [
+      for (final value in [5.0, 55.0, 20.0, 30.0, 0.0])
+        PlyReview(0, null, MoveClass.mistake, 'Оценка $value', const [], value).toJson(),
+    ]);
+    await open(t, ReviewScreen(game: game));
+    expect(find.textContaining('Оценка 30.0'), findsOneWidget);
   });
 
   testWidgets('Дебюты', (t) async {

@@ -7,6 +7,7 @@ import '../board.dart';
 import '../chess.dart';
 import '../data/assets_db.dart';
 import '../logic.dart';
+import '../import.dart' show posKey, repertoireMoves;
 import '../store.dart';
 import '../ui.dart';
 import 'analysis_board.dart';
@@ -45,12 +46,32 @@ class _ReviewScreenState extends State<ReviewScreen> {
 
   Side get userSide => widget.game.userWhite ? Side.white : Side.black;
 
+  late final repertoire = repertoireMoves(Store.instance.allLines, widget.game.userWhite);
+
+  String _repertoireHint(int i) {
+    if (positions[i].turn != userSide) return '';
+    final choices = repertoire[posKey(positions[i])];
+    if (choices == null || choices.contains(uciOfSan(positions[i], sans[i]))) return '';
+    final moves = choices.map((uci) => sanOf(positions[i], uci)).whereType<String>().map(ruSan);
+    return moves.isEmpty ? '' : '\nВ вашем репертуаре здесь — ${moves.join(' или ')}.';
+  }
+
+  void _focusReview(List<PlyReview> result) {
+    review = result;
+    int? worst;
+    for (var i = 0; i < result.length; i++) {
+      if (positions[i].turn != userSide || !result[i].cls.isError) continue;
+      if (worst == null || (result[i].accuracy ?? 100) < (result[worst].accuracy ?? 100)) worst = i;
+    }
+    if (worst != null) ply = worst + 1;
+  }
+
   @override
   void initState() {
     super.initState();
     final cached = widget.game.review;
     if (cached != null && cached.length == sans.length) {
-      review = cached.map(PlyReview.fromJson).toList();
+      _focusReview(cached.map(PlyReview.fromJson).toList());
     }
   }
 
@@ -85,10 +106,8 @@ class _ReviewScreenState extends State<ReviewScreen> {
       await s.save(importedToo: g.source != 'bot');
       if (!mounted) return;
       setState(() {
-        review = r;
+        _focusReview(r);
         running = false;
-        final firstBad = _nextMistake(0);
-        if (firstBad != null) ply = firstBad + 1;
       });
     } catch (e) {
       if (!mounted || cancelled) return;
@@ -374,7 +393,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
         ? (p.evalWhite > 0 ? 'мат чёрным' : 'мат белым')
         : '${p.evalWhite >= 0 ? '+' : ''}${(p.evalWhite / 100).toStringAsFixed(1)}';
     return InfoBox(
-      '${moveClassRu[p.cls]} · ${ruSan(sans[i])} · $ev\n$who. ${p.text}',
+      '${moveClassRu[p.cls]} · ${ruSan(sans[i])} · $ev\n$who. ${p.text}${_repertoireHint(i)}',
       color: _color(p.cls),
       trailing: _badge(p.cls, 30),
     );
