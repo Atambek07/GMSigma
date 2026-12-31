@@ -215,9 +215,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
         ),
       ],
     );
-    final details = ListView(
-      padding: const EdgeInsets.only(bottom: 20),
-      children: [
+    final details = <Widget>[
         if (r != null && r.isNotEmpty)
           _EvalGraph(review: r, current: ply - 1, onTap: (i) => setState(() => ply = i + 1)),
         MoveStrip(
@@ -301,8 +299,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
             style: const TextStyle(height: 1.5, color: Palette.dim),
           ),
         ),
-      ],
-    );
+    ];
     return Scaffold(
       appBar: AppBar(
         title: const Text('Разбор партии'),
@@ -314,24 +311,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
           ),
         ],
       ),
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (_, c) {
-            final wide = c.maxWidth >= 700 || (c.maxWidth >= 530 && c.maxWidth > c.maxHeight);
-            final bar = cur == null ? 0.0 : 12.0;
-            final size = wide
-                ? math.min(c.maxHeight, c.maxWidth * 0.53 - bar)
-                : math.min(c.maxWidth - bar, c.maxHeight * 0.55);
-            return Flex(
-              direction: wide ? Axis.horizontal : Axis.vertical,
-              children: [
-                SizedBox(width: size + bar, height: size, child: board),
-                Expanded(child: details),
-              ],
-            );
-          },
-        ),
-      ),
+      body: BoardLayout(board: board, barWidth: cur == null ? 0 : 12, children: details),
     );
   }
 

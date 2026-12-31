@@ -155,8 +155,8 @@ class _AnalysisBoardScreenState extends State<AnalysisBoardScreen> {
           IconButton(tooltip: 'Перевернуть', icon: const Icon(Icons.swap_vert), onPressed: () => setState(() => flipped = !flipped)),
         ],
       ),
-      body: ListView(children: [
-        ChessBoard(
+      body: BoardLayout(
+        board: ChessBoard(
           position: pos,
           flipped: flipped,
           movableSide: pos.isGameOver ? null : pos.turn,
@@ -164,8 +164,9 @@ class _AnalysisBoardScreenState extends State<AnalysisBoardScreen> {
           lastMove: last == null ? null : (last.from, last.to),
           arrows: [if (engineOn && best != null) BoardArrow(best.from, best.to, const Color(0x993692E7))],
         ),
+        children: [
         MoveStrip(labels: sans.map(ruSan).toList(), current: ply - 1, startPly: positions.first.ply, onTap: (i) => _go(i + 1)),
-        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        Wrap(alignment: WrapAlignment.center, crossAxisAlignment: WrapCrossAlignment.center, children: [
           IconButton(icon: const Icon(Icons.first_page), onPressed: () => _go(0)),
           IconButton(icon: const Icon(Icons.chevron_left), onPressed: ply > 0 ? () => _go(ply - 1) : null),
           IconButton(icon: const Icon(Icons.chevron_right), onPressed: ply < positions.length - 1 ? () => _go(ply + 1) : null),
@@ -305,13 +306,14 @@ class _BoardEditorScreenState extends State<BoardEditorScreen> {
     final ok = valid;
     return Scaffold(
       appBar: AppBar(title: const Text('Расстановка')),
-      body: ListView(children: [
-        LayoutBuilder(
+      body: BoardLayout(
+        board: LayoutBuilder(
           builder: (context, c) => GestureDetector(
             onTapUp: (d) => _tap(d.localPosition, c.maxWidth),
             child: AbsorbPointer(child: ChessBoard(position: shown)),
           ),
         ),
+        children: [
         Padding(
           padding: const EdgeInsets.all(8),
           child: Wrap(spacing: 4, runSpacing: 4, alignment: WrapAlignment.center, children: [

@@ -260,3 +260,37 @@ class _WdlBar extends StatelessWidget {
     );
   }
 }
+
+/// Доска остаётся неподвижной, даже когда список ходов или подсказок длинный.
+class BoardLayout extends StatelessWidget {
+  final Widget board;
+  final List<Widget> children;
+  final Widget? clocks;
+  final double barWidth;
+  const BoardLayout({super.key, required this.board, required this.children, this.clocks, this.barWidth = 0});
+
+  @override
+  Widget build(BuildContext context) => SafeArea(child: LayoutBuilder(builder: (context, c) {
+    final wide = c.maxWidth >= 700 || (c.maxWidth >= 510 && c.maxWidth > c.maxHeight);
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final details = ListView(padding: const EdgeInsets.only(bottom: 24), children: children);
+    if (keyboard && !wide && c.maxHeight < 380) return details;
+    if (wide) {
+      final size = (c.maxWidth * .56 - barWidth).clamp(0.0, c.maxHeight);
+      return Row(children: [
+        SizedBox.square(dimension: size + barWidth, child: Center(child: SizedBox(height: size, child: board))),
+        Expanded(child: Column(children: [?clocks, Expanded(child: details)])),
+      ]);
+    }
+    return Column(children: [
+      ?clocks,
+      Expanded(child: LayoutBuilder(builder: (_, area) {
+        final size = (area.maxWidth - barWidth).clamp(0.0, area.maxHeight * .64);
+        return Column(children: [
+          SizedBox(width: size + barWidth, height: size, child: board),
+          Expanded(child: details),
+        ]);
+      })),
+    ]);
+  }));
+}

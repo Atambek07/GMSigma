@@ -308,7 +308,16 @@ class _PuzzleScreenState extends State<PuzzleScreen> {
     final userTurn = !solved && !checking && positions.last.turn == userSide && step < puzzle.moves.length && step % 2 == 1;
     return Scaffold(
       appBar: AppBar(title: Text(title)),
-      body: ListView(children: [
+      body: BoardLayout(
+        board: ChessBoard(
+          position: positions.last,
+          flipped: userSide == Side.black,
+          movableSide: userTurn ? userSide : null,
+          onMove: _onMove,
+          lastMove: last,
+          arrows: [?arrow],
+        ),
+        children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
           child: Text(
@@ -318,14 +327,6 @@ class _PuzzleScreenState extends State<PuzzleScreen> {
             '${widget.session.daily ? '' : ' · сессия: +$sessionSolved / −$sessionFailed'}',
             style: const TextStyle(color: Palette.dim),
           ),
-        ),
-        ChessBoard(
-          position: positions.last,
-          flipped: userSide == Side.black,
-          movableSide: userTurn ? userSide : null,
-          onMove: _onMove,
-          lastMove: last,
-          arrows: [?arrow],
         ),
         InfoBox(message, color: msgColor),
         if (solved || failed)

@@ -525,19 +525,17 @@ class _GameScreenState extends State<GameScreen> {
     final m = t ~/ 60000, sec = (t % 60000) ~/ 1000, tenth = (t % 1000) ~/ 100;
     final text = t < 20000 ? '$m:${sec.toString().padLeft(2, '0')}.$tenth' : '$m:${sec.toString().padLeft(2, '0')}';
     return Container(
-      alignment: Alignment.centerRight,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(
-          color: running ? (t < 20000 ? Palette.bad : Palette.good) : Palette.surface,
-          borderRadius: BorderRadius.circular(4),
-        ),
-        child: Text(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+      color: running ? (t < 20000 ? Palette.bad : Palette.accent) : Palette.surface,
+      child: FittedBox(fit: BoxFit.scaleDown, child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Image.asset(side == Side.white ? 'assets/pieces/wK.png' : 'assets/pieces/bK.png', width: 25),
+        const SizedBox(width: 6),
+        Text(
           '${side == userSide ? 'Вы' : 'Компьютер'}  $text',
-          style: TextStyle(fontSize: 20, fontFeatures: const [FontFeature.tabularFigures()], color: running ? Colors.white : Palette.textStrong),
+          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, fontFeatures: const [FontFeature.tabularFigures()],
+              color: running ? Palette.bg : Palette.textStrong),
         ),
-      ),
+      ])),
     );
   }
 
@@ -566,11 +564,12 @@ class _GameScreenState extends State<GameScreen> {
           IconButton(tooltip: 'Перевернуть', icon: const Icon(Icons.swap_vert), onPressed: () => setState(() => flipped = !flipped)),
         ],
       ),
-      body: ListView(
-        children: [
-          if (widget.hintText != null) InfoBox(widget.hintText!),
-          if (widget.clock != null) _clockRow(top: true),
-          ChessBoard(
+      body: BoardLayout(
+        clocks: widget.clock == null ? null : Row(children: [
+          Expanded(child: _clockRow(top: true)),
+          Expanded(child: _clockRow(top: false)),
+        ]),
+        board: ChessBoard(
             position: pos,
             flipped: flipped,
             movableSide: over || thinking || checkingMove ? null : userSide,
@@ -579,7 +578,8 @@ class _GameScreenState extends State<GameScreen> {
             highlights: hl,
             arrows: [?hint],
           ),
-          if (widget.clock != null) _clockRow(top: false),
+        children: [
+          if (widget.hintText != null) InfoBox(widget.hintText!),
           MoveStrip(labels: sans.map(ruSan).toList(), current: sans.length - 1, startPly: positions.first.ply),
           if (engineError != null) InfoBox(engineError!, color: Palette.bad),
           if (over)
