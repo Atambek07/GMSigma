@@ -6,6 +6,9 @@ import 'package:gmsigma/data/lessons.dart';
 import 'package:gmsigma/data/repertoire.dart';
 import 'package:gmsigma/board.dart';
 import 'package:gmsigma/main.dart';
+import 'package:gmsigma/screens/review.dart';
+import 'package:gmsigma/analysis.dart';
+import 'package:gmsigma/logic.dart';
 import 'package:gmsigma/screens/analysis_board.dart';
 import 'package:gmsigma/screens/lessons.dart';
 import 'package:gmsigma/screens/my_games.dart';
@@ -61,6 +64,38 @@ void main() {
     expect(find.text('Вы  10:00'), findsOneWidget);
     expect(find.text('Компьютер  10:00'), findsOneWidget);
     await open(t, PuzzleScreen(session: PuzzleSession(myMistakeTheme)));
+  });
+
+  testWidgets('Разбор на телефоне и планшете, переигрывание ошибки', (t) async {
+    final game = SavedGame(id: 'review', date: DateTime(2027), sans: ['e4', 'e5', 'Nf3', 'Nc6', 'Nxe5'],
+        userWhite: true, review: [
+      for (var i = 0; i < 4; i++) const PlyReview(0, null, MoveClass.book, 'Теория', [], 100).toJson(),
+      const PlyReview(-300, 'f1b5', MoveClass.blunder, 'Потеря коня', ['hanging'], 10).toJson(),
+    ]);
+    await open(t, ReviewScreen(game: game));
+    t.view.devicePixelRatio = 1;
+    for (final size in [const Size(320, 568), const Size(1024, 768), const Size(640, 360), const Size(390, 844)]) {
+      t.view.physicalSize = size;
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+      expect(find.byType(ChessBoard), findsOneWidget);
+    }
+    await t.ensureVisible(find.text('Переиграть ход'));
+    await t.tap(find.text('Переиграть ход'));
+    await t.pumpAndSettle();
+    final board = find.descendant(of: find.byType(Dialog), matching: find.byType(ChessBoard));
+    final rect = t.getRect(board);
+    for (final (f, r) in [(5, 7), (1, 3)]) {
+      await t.tapAt(rect.topLeft + Offset(f + .5, r + .5) * (rect.width / 8));
+      await t.pumpAndSettle();
+    }
+    expect(find.text('Верно! Сb5'), findsOneWidget);
+    await t.tap(find.text('К разбору'));
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.text('Точность'));
+    expect(find.text('70.0%'), findsOneWidget);
+    expect(find.text('100.0%'), findsOneWidget);
+    expect(game.sans.last, 'Nxe5');
   });
 
   testWidgets('Дебюты', (t) async {

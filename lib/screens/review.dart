@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../analysis.dart';
@@ -116,26 +118,29 @@ class _ReviewScreenState extends State<ReviewScreen> {
       final best = r[i].bestUci!;
       final san = sanOf(positions[i], best);
       if (san == null) continue;
-      s.addMistakeCard(newMistakeCard(
-        fen: positions[i].fen,
-        uci: best,
-        san: san,
-        label: 'Партия ${widget.game.date.day}.${widget.game.date.month}',
-        why: r[i].text,
-        src: 'games',
-        today: DateTime.now(),
-      ));
+      s.addMistakeCard(
+        newMistakeCard(
+          fen: positions[i].fen,
+          uci: best,
+          san: san,
+          label: 'Партия ${widget.game.date.day}.${widget.game.date.month}',
+          why: r[i].text,
+          src: 'games',
+          today: DateTime.now(),
+        ),
+      );
       n++;
     }
     await s.save();
-    if (mounted) toast(context, n == 0 ? 'Ошибок для тренировки нет' : 'Добавлено позиций в повторение: $n (первое — завтра)');
+    if (mounted)
+      toast(context, n == 0 ? 'Ошибок для тренировки нет' : 'Добавлено позиций в повторение: $n (первое — завтра)');
   }
 
   @override
   Widget build(BuildContext context) {
     final r = review;
     NormalMove? last;
-    if (ply > 0) last = positions[ply - 1].parseSan(sans[ply - 1]) as NormalMove?;
+    if (ply > 0) last = parseUci(uciOfSan(positions[ply - 1], sans[ply - 1]) ?? '');
     final cur = (r != null && ply > 0) ? r[ply - 1] : null;
     BoardArrow? bestArrow;
     if (cur != null && cur.cls.isError && cur.bestUci != null) {
@@ -145,19 +150,56 @@ class _ReviewScreenState extends State<ReviewScreen> {
     final labels = [
       for (var i = 0; i < sans.length; i++) '${ruSan(sans[i])}${r == null ? '' : moveClassMark[r[i].cls]}',
     ];
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Разбор партии'),
-        actions: [IconButton(icon: const Icon(Icons.swap_vert), onPressed: () => setState(() => flipped = !flipped))],
-      ),
-      body: ListView(children: [
-        if (r != null) _EvalGraph(review: r, current: ply - 1, onTap: (i) => setState(() => ply = i + 1)),
-        ChessBoard(
-          position: positions[ply],
-          flipped: flipped,
-          lastMove: last == null ? null : (last.from, last.to),
-          arrows: [?bestArrow],
+    final square = last?.to;
+    final board = Row(
+      children: [
+        if (cur != null)
+          SizedBox(
+            width: 12,
+            child: Column(
+              children: [
+                for (final white in [flipped, !flipped])
+                  Expanded(
+                    flex: (100 + (white ? 1 : -1) * 100 * winningChances(cur.evalWhite)).round(),
+                    child: ColoredBox(color: white ? Colors.white : Colors.black, child: const SizedBox.expand()),
+                  ),
+              ],
+            ),
+          ),
+        Expanded(
+          child: Stack(
+            children: [
+              ChessBoard(
+                position: positions[ply],
+                flipped: flipped,
+                lastMove: last == null ? null : (last.from, last.to),
+                arrows: [?bestArrow],
+              ),
+              if (cur != null && square != null)
+                Positioned.fill(
+                  child: LayoutBuilder(
+                    builder: (_, box) {
+                      final cell = box.maxWidth / 8;
+                      final x = flipped ? 7 - square.file.value : square.file.value;
+                      final y = flipped ? square.rank.value : 7 - square.rank.value;
+                      return Stack(
+                        children: [
+                          Positioned(left: (x + 0.46) * cell, top: y * cell, child: _badge(cur.cls, cell * 0.54)),
+                        ],
+                      );
+                    },
+                  ),
+                ),
+            ],
+          ),
         ),
+      ],
+    );
+    final details = ListView(
+      padding: const EdgeInsets.only(bottom: 20),
+      children: [
+        if (r != null && r.isNotEmpty)
+          _EvalGraph(review: r, current: ply - 1, onTap: (i) => setState(() => ply = i + 1)),
         MoveStrip(
           labels: labels,
           current: ply - 1,
@@ -165,41 +207,63 @@ class _ReviewScreenState extends State<ReviewScreen> {
           colors: r == null ? null : [for (final x in r) _color(x.cls)],
           onTap: (i) => setState(() => ply = i + 1),
         ),
-        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          IconButton(icon: const Icon(Icons.first_page), onPressed: () => setState(() => ply = 0)),
-          IconButton(icon: const Icon(Icons.chevron_left), onPressed: ply > 0 ? () => setState(() => ply--) : null),
-          IconButton(icon: const Icon(Icons.chevron_right), onPressed: ply < positions.length - 1 ? () => setState(() => ply++) : null),
-          IconButton(icon: const Icon(Icons.last_page), onPressed: () => setState(() => ply = positions.length - 1)),
-          IconButton(
-            tooltip: 'Анализировать эту позицию',
-            icon: const Icon(Icons.biotech_outlined),
-            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => AnalysisBoardScreen(fen: positions[ply].fen))),
-          ),
-          if (r != null)
-            TextButton(
-              onPressed: () {
-                final n = _nextMistake(ply) ?? _nextMistake(0);
-                if (n != null) setState(() => ply = n + 1);
-              },
-              child: const Text('След. ошибка'),
+        Wrap(
+          alignment: WrapAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            IconButton(icon: const Icon(Icons.first_page), onPressed: () => setState(() => ply = 0)),
+            IconButton(icon: const Icon(Icons.chevron_left), onPressed: ply > 0 ? () => setState(() => ply--) : null),
+            IconButton(
+              icon: const Icon(Icons.chevron_right),
+              onPressed: ply < positions.length - 1 ? () => setState(() => ply++) : null,
             ),
-        ]),
+            IconButton(icon: const Icon(Icons.last_page), onPressed: () => setState(() => ply = positions.length - 1)),
+            IconButton(
+              tooltip: 'Анализировать эту позицию',
+              icon: const Icon(Icons.biotech_outlined),
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => AnalysisBoardScreen(fen: positions[ply].fen)),
+              ),
+            ),
+            if (r != null)
+              TextButton(
+                onPressed: () {
+                  final n = _nextMistake(ply) ?? _nextMistake(0);
+                  if (n != null) setState(() => ply = n + 1);
+                },
+                child: const Text('След. ошибка'),
+              ),
+          ],
+        ),
         if (error != null) InfoBox(error!, color: Palette.bad),
-        if (r == null && !running)
+        if (!running && sans.isNotEmpty && (r == null || r.any((p) => p.accuracy == null)))
           Padding(
             padding: const EdgeInsets.all(16),
-            child: FilledButton.icon(onPressed: _analyse, icon: const Icon(Icons.analytics_outlined), label: const Text('Разобрать движком')),
+            child: FilledButton.icon(
+              onPressed: _analyse,
+              icon: const Icon(Icons.analytics_outlined),
+              label: Text(r == null ? 'Разобрать движком' : 'Обновить разбор и точность'),
+            ),
           ),
         if (running)
           Padding(
             padding: const EdgeInsets.all(16),
-            child: Column(children: [
-              LinearProgressIndicator(value: progress),
-              const SizedBox(height: 8),
-              Text('Анализ: ${(progress * 100).round()}%', style: const TextStyle(color: Palette.dim)),
-            ]),
+            child: Column(
+              children: [
+                LinearProgressIndicator(value: progress),
+                const SizedBox(height: 8),
+                Text('Анализ: ${(progress * 100).round()}%', style: const TextStyle(color: Palette.dim)),
+              ],
+            ),
           ),
         if (cur != null) _plyInfo(cur, ply - 1),
+        if (cur != null && cur.cls.isError && cur.bestUci != null)
+          TextButton.icon(
+            onPressed: () => _retry(cur, ply - 1),
+            icon: const Icon(Icons.replay),
+            label: const Text('Переиграть ход'),
+          ),
         if (r != null) _summary(r),
         if (r != null)
           Padding(
@@ -212,48 +276,175 @@ class _ReviewScreenState extends State<ReviewScreen> {
           ),
         Padding(
           padding: const EdgeInsets.all(16),
-          child: SelectableText(movesToPgn(sans, startPly: positions.first.ply, russian: true),
-              style: const TextStyle(height: 1.5, color: Palette.dim)),
+          child: SelectableText(
+            movesToPgn(sans, startPly: positions.first.ply, russian: true),
+            style: const TextStyle(height: 1.5, color: Palette.dim),
+          ),
         ),
-      ]),
+      ],
+    );
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Разбор партии'),
+        actions: [
+          IconButton(
+            tooltip: 'Перевернуть доску',
+            icon: const Icon(Icons.swap_vert),
+            onPressed: () => setState(() => flipped = !flipped),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: LayoutBuilder(
+          builder: (_, c) {
+            final wide = c.maxWidth >= 700 || (c.maxWidth >= 530 && c.maxWidth > c.maxHeight);
+            final bar = cur == null ? 0.0 : 12.0;
+            final size = wide
+                ? math.min(c.maxHeight, c.maxWidth * 0.53 - bar)
+                : math.min(c.maxWidth - bar, c.maxHeight * 0.55);
+            return Flex(
+              direction: wide ? Axis.horizontal : Axis.vertical,
+              children: [
+                SizedBox(width: size + bar, height: size, child: board),
+                Expanded(child: details),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _badge(MoveClass c, double size) => Container(
+    width: size,
+    height: size,
+    alignment: Alignment.center,
+    decoration: BoxDecoration(
+      color: _color(c),
+      shape: BoxShape.circle,
+      border: Border.all(color: Palette.bg, width: 1.2),
+    ),
+    child: FittedBox(
+      child: Text(
+        moveClassMark[c]!,
+        style: TextStyle(fontSize: size * 0.62, fontWeight: FontWeight.w900, color: Palette.bg),
+      ),
+    ),
+  );
+
+  Future<void> _retry(PlyReview p, int i) async {
+    final before = positions[i];
+    var message = 'Найдите первый выбор движка.';
+    var solved = false;
+    await showDialog<void>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, update) => Dialog(
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                InfoBox(message, color: solved ? Palette.good : Palette.accent),
+                ChessBoard(
+                  position: solved ? before.play(parseUci(p.bestUci!)!) : before,
+                  flipped: before.turn == Side.black,
+                  movableSide: solved ? null : before.turn,
+                  onMove: (uci) => update(() {
+                    solved = uci == p.bestUci;
+                    message = solved
+                        ? 'Верно! ${ruSan(sanOf(before, uci)!)}'
+                        : 'Движок выбрал другой ход. Попробуйте ещё.';
+                  }),
+                ),
+                TextButton(onPressed: () => Navigator.pop(context), child: const Text('К разбору')),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 
   Widget _plyInfo(PlyReview p, int i) {
-    final mover = positions[i].turn;
-    final who = mover == userSide ? 'Ваш ход' : 'Ход соперника';
+    final who = positions[i].turn == userSide ? 'Ваш ход' : 'Ход соперника';
     final ev = p.evalWhite.abs() >= 9000
-        ? 'мат'
+        ? (p.evalWhite > 0 ? 'мат чёрным' : 'мат белым')
         : '${p.evalWhite >= 0 ? '+' : ''}${(p.evalWhite / 100).toStringAsFixed(1)}';
-    if (p.cls == MoveClass.good) {
-      return InfoBox('$who ${ruSan(sans[i])} · оценка $ev', color: Palette.good);
-    }
-    final color = _color(p.cls);
-    return InfoBox('${moveClassRu[p.cls]}: ${ruSan(sans[i])} (${who.toLowerCase()}) · оценка $ev\n${p.text}', color: color);
-  }
-
-  Widget _summary(List<PlyReview> r) {
-    int count(MoveClass c, bool user) =>
-        [for (var i = 0; i < r.length; i++) if ((positions[i].turn == userSide) == user && r[i].cls == c) 1].length;
-    Widget row(String who, bool user) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          child: Row(children: [
-            SizedBox(width: 90, child: Text(who)),
-            _chip('неточн.: ${count(MoveClass.inaccuracy, user)}', Palette.inaccuracy),
-            _chip('ошибки: ${count(MoveClass.mistake, user)}', Palette.mistake),
-            _chip('зевки: ${count(MoveClass.blunder, user)}', Palette.blunder),
-          ]),
-        );
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-      child: Column(children: [row('Вы', true), row('Соперник', false)]),
+    return InfoBox(
+      '${moveClassRu[p.cls]} · ${ruSan(sans[i])} · $ev\n$who. ${p.text}',
+      color: _color(p.cls),
+      trailing: _badge(p.cls, 30),
     );
   }
 
-  Widget _chip(String t, Color c) => Padding(
-        padding: const EdgeInsets.only(right: 12),
-        child: Text(t, style: TextStyle(color: c, fontWeight: FontWeight.w600)),
-      );
+  Widget _summary(List<PlyReview> r) {
+    final sides = [Side.white, Side.black];
+    List<PlyReview> moves(Side side) => [
+      for (var i = 0; i < r.length; i++)
+        if (positions[i].turn == side) r[i],
+    ];
+    final bySide = sides.map(moves).toList();
+    String accuracy(List<PlyReview> moves) {
+      if (moves.isEmpty || moves.any((p) => p.accuracy == null)) return '—';
+      final mean = moves.fold<double>(0, (sum, p) => sum + p.accuracy!) / moves.length;
+      return '${mean.toStringAsFixed(1)}%';
+    }
+
+    Widget row(Widget title, List<String> cells, {Color? color}) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(
+        children: [
+          Expanded(flex: 3, child: title),
+          for (final cell in cells)
+            Expanded(
+              child: Text(
+                cell,
+                textAlign: TextAlign.center,
+                style: TextStyle(color: color, fontWeight: FontWeight.bold),
+              ),
+            ),
+        ],
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        children: [
+          row(const Text('Точность'), ['Белые', 'Чёрные']),
+          row(
+            Text(widget.game.userWhite ? 'Вы играли белыми' : 'Вы играли чёрными'),
+            bySide.map(accuracy).toList(),
+            color: Palette.textStrong,
+          ),
+          const Divider(),
+          for (final c in const [
+            MoveClass.brilliant,
+            MoveClass.great,
+            MoveClass.best,
+            MoveClass.excellent,
+            MoveClass.good,
+            MoveClass.tricky,
+            MoveClass.book,
+            MoveClass.inaccuracy,
+            MoveClass.mistake,
+            MoveClass.miss,
+            MoveClass.blunder,
+          ])
+            row(
+              Row(
+                children: [
+                  _badge(c, 23),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(moveClassRu[c]!)),
+                ],
+              ),
+              [for (final list in bySide) list.where((p) => p.cls == c).length.toString()],
+              color: _color(c),
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 /// График оценки по ходам, как у Lichess.
@@ -265,14 +456,14 @@ class _EvalGraph extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
-        builder: (context, c) => GestureDetector(
-          onTapDown: (d) {
-            final i = (d.localPosition.dx / c.maxWidth * review.length).floor().clamp(0, review.length - 1);
-            onTap(i);
-          },
-          child: CustomPaint(size: Size(c.maxWidth, 60), painter: _GraphPainter(review, current)),
-        ),
-      );
+    builder: (context, c) => GestureDetector(
+      onTapDown: (d) {
+        final i = (d.localPosition.dx / c.maxWidth * review.length).floor().clamp(0, review.length - 1);
+        onTap(i);
+      },
+      child: CustomPaint(size: Size(c.maxWidth, 60), painter: _GraphPainter(review, current)),
+    ),
+  );
 }
 
 class _GraphPainter extends CustomPainter {
@@ -295,14 +486,25 @@ class _GraphPainter extends CustomPainter {
       ..lineTo(0, size.height)
       ..close();
     canvas.drawPath(path, Paint()..color = const Color(0xFFD0D0D0));
-    canvas.drawLine(Offset(0, size.height / 2), Offset(size.width, size.height / 2), Paint()..color = const Color(0x66888888));
+    canvas.drawLine(
+      Offset(0, size.height / 2),
+      Offset(size.width, size.height / 2),
+      Paint()..color = const Color(0x66888888),
+    );
     for (var i = 0; i < review.length; i++) {
       final c = _color(review[i].cls);
-      if (review[i].cls != MoveClass.good) canvas.drawCircle(Offset((i + 1) * w, y(review[i].evalWhite)), 3, Paint()..color = c);
+      if (review[i].cls != MoveClass.good)
+        canvas.drawCircle(Offset((i + 1) * w, y(review[i].evalWhite)), 3, Paint()..color = c);
     }
     if (current >= 0) {
       final x = (current + 1) * w;
-      canvas.drawLine(Offset(x, 0), Offset(x, size.height), Paint()..color = Palette.accent..strokeWidth = 2);
+      canvas.drawLine(
+        Offset(x, 0),
+        Offset(x, size.height),
+        Paint()
+          ..color = Palette.accent
+          ..strokeWidth = 2,
+      );
     }
   }
 
