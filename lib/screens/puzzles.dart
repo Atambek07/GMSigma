@@ -36,6 +36,11 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
   Widget build(BuildContext context) {
     final s = Store.instance;
     final db = AssetsDb.instance;
+    const themeIcons = {
+      'fork': Icons.call_split, 'pin': Icons.link, 'mateIn1': Icons.looks_one_outlined,
+      'mateIn2': Icons.looks_two_outlined, 'hangingPiece': Icons.warning_amber,
+      'skewer': Icons.trending_flat, 'discoveredAttack': Icons.open_in_full, 'backRankMate': Icons.view_week_outlined,
+    };
     final themes = puzzleThemesRu.keys.toList();
     return Scaffold(
       appBar: AppBar(title: const Text('Задачи')),
@@ -48,6 +53,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start, children: [
                     const Text('Ваш рейтинг', style: TextStyle(color: Palette.dim)),
                     Text('${s.puzzleRating}', style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w800)),
+                    Text('Решено задач · ${s.solvedPuzzles.length}', style: const TextStyle(color: Palette.dim)),
                     const SizedBox(height: 10),
                     FilledButton.icon(icon: const Icon(Icons.shuffle), label: const Text('Решать по рейтингу'),
                       onPressed: () => _open(PuzzleSession(null))),
@@ -68,8 +74,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
               const SectionLabel('ПО ТЕМАМ'),
               for (final t in themes)
                 ListTile(
-                  leading: Icon(const [Icons.call_split, Icons.link, Icons.looks_one_outlined, Icons.looks_two_outlined,
-                    Icons.warning_amber, Icons.trending_flat, Icons.open_in_full, Icons.view_week_outlined][themes.indexOf(t)]),
+                  leading: Icon(themeIcons[t] ?? Icons.extension_outlined),
                   title: Text(puzzleThemesRu[t]!),
                   subtitle: Text(_themeLine(t)),
                   trailing: const Icon(Icons.chevron_right),

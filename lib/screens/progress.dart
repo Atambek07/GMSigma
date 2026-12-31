@@ -40,12 +40,19 @@ class ProgressScreen extends StatelessWidget {
             Expanded(child: _RatingCard('Задачи', s.puzzleRating, s.puzzleRatingHistory)),
           ]),
         ),
-        const SectionLabel('СЕРИЯ ДНЕЙ'),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Text('${s.streak} дн. подряд', style: const TextStyle(fontSize: 22, color: Palette.textStrong)),
+          child: Card(child: Padding(padding: const EdgeInsets.all(16), child: Wrap(
+            spacing: 16, runSpacing: 14, alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center, children: [
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Icon(Icons.local_fire_department_rounded, color: Palette.warn, size: 30),
+                Text('${s.streak} дн. подряд', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
+                const Text('Последние 5 недель', style: TextStyle(color: Palette.dim, fontSize: 13)),
+              ]),
+              _Calendar(days: s.activeDays),
+            ]))),
         ),
-        Padding(padding: const EdgeInsets.all(16), child: _Calendar(days: s.activeDays)),
         const SectionLabel('СТАТИСТИКА'),
         _stat('Партий с компьютером', '${botGames.length} (+$wins =$draws −${botGames.length - wins - draws})'),
         _stat('Решено задач', '${s.solvedPuzzles.length}'),
@@ -151,7 +158,7 @@ class _Calendar extends StatelessWidget {
     final today = DateTime.now();
     final start = DateTime(today.year, today.month, today.day).subtract(const Duration(days: 34));
     // 7 клеток в ряду — одна неделя.
-    return Align(alignment: Alignment.centerLeft, child: SizedBox(width: 7 * 18 + 6 * 4, child: Wrap(spacing: 4, runSpacing: 4, children: [
+    return Align(widthFactor: 1, alignment: Alignment.centerLeft, child: SizedBox(width: 7 * 18 + 6 * 4, child: Wrap(spacing: 4, runSpacing: 4, children: [
       for (var i = 0; i < 35; i++)
         Builder(builder: (_) {
           final d = start.add(Duration(days: i));
