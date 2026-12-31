@@ -1,11 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'chess.dart';
+import 'store.dart';
 
-/// Цвета доски в стиле Lichess (brown).
-const _light = Color(0xFFF0D9B5);
-const _dark = Color(0xFFB58863);
-const _lastMove = Color(0x809BC700);
+const boardStyles = [
+  ('Лес', Color(0xFFE8EBD2), Color(0xFF75976B)),
+  ('Орех', Color(0xFFF0D9B5), Color(0xFFB58863)),
+  ('Сланец', Color(0xFFE0E9F0), Color(0xFF718BA3)),
+];
+const _lastMove = Color(0x99EDDF53);
 const _selected = Color(0x8014551E);
 const _check = Color(0xCCE53935);
 
@@ -227,6 +230,7 @@ class _BoardPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    final (_, light, dark) = boardStyles[Store.instance.boardStyle.clamp(0, boardStyles.length - 1)];
     final sq = size.width / 8;
     final paint = Paint();
     for (var f = 0; f < 8; f++) {
@@ -235,7 +239,7 @@ class _BoardPainter extends CustomPainter {
         final rank = flipped ? r : 7 - r;
         final s = Square.fromCoords(File(file), Rank(rank));
         final rect = Rect.fromLTWH(f * sq, r * sq, sq, sq);
-        paint.color = (file + rank).isOdd ? _light : _dark;
+        paint.color = (file + rank).isOdd ? light : dark;
         canvas.drawRect(rect, paint);
         final h = hl[s];
         if (h != null) {
@@ -260,13 +264,13 @@ class _BoardPainter extends CustomPainter {
       final rank = flipped ? i + 1 : 8 - i;
       tp.text = TextSpan(
         text: 'abcdefgh'[file],
-        style: TextStyle(fontSize: sq * 0.2, fontWeight: FontWeight.w600, color: (file + (flipped ? 7 : 0)).isEven ? _light : _dark),
+        style: TextStyle(fontSize: sq * 0.2, fontWeight: FontWeight.w600, color: (file + (flipped ? 7 : 0)).isEven ? light : dark),
       );
       tp.layout();
       tp.paint(canvas, Offset((i + 1) * sq - tp.width - 2, size.height - tp.height));
       tp.text = TextSpan(
         text: '$rank',
-        style: TextStyle(fontSize: sq * 0.2, fontWeight: FontWeight.w600, color: i.isEven ? _dark : _light),
+        style: TextStyle(fontSize: sq * 0.2, fontWeight: FontWeight.w600, color: i.isEven ? dark : light),
       );
       tp.layout();
       tp.paint(canvas, Offset(2, i * sq + 1));

@@ -3,18 +3,18 @@ import 'package:material_ui/material_ui.dart';
 import 'chess.dart';
 import 'data/assets_db.dart';
 
-/// Тёмная минималистичная тема в духе Lichess.
+/// Общие цвета тёмной темы.
 class Palette {
-  static const bg = Color(0xFF161512);
-  static const surface = Color(0xFF262421);
-  static const surface2 = Color(0xFF302E2C);
-  static const text = Color(0xFFBABABA);
-  static const textStrong = Color(0xFFE0E0E0);
-  static const dim = Color(0xFF8A8A8A);
-  static const accent = Color(0xFF3692E7);
-  static const good = Color(0xFF629924);
-  static const bad = Color(0xFFCC3333);
-  static const warn = Color(0xFFD59120);
+  static const bg = Color(0xFF151918);
+  static const surface = Color(0xFF212725);
+  static const surface2 = Color(0xFF2C3431);
+  static const text = Color(0xFFE1E6E1);
+  static const textStrong = Color(0xFFF6F8F4);
+  static const dim = Color(0xFFAAB6AF);
+  static const accent = Color(0xFFA9E06D);
+  static const good = Color(0xFF93D874);
+  static const bad = Color(0xFFFF7970);
+  static const warn = Color(0xFFF4B856);
   static const inaccuracy = Color(0xFF56B4E9);
   static const mistake = Color(0xFFE69F00);
   static const blunder = Color(0xFFDF5353);
@@ -26,7 +26,15 @@ ThemeData buildTheme() {
     scaffoldBackgroundColor: Palette.bg,
     colorScheme: const ColorScheme.dark(
       primary: Palette.accent,
+      onPrimary: Palette.bg,
       secondary: Palette.accent,
+      secondaryContainer: Color(0xFF33482F),
+      onSecondaryContainer: Palette.accent,
+      primaryContainer: Palette.accent,
+      onPrimaryContainer: Palette.bg,
+      surfaceContainer: Palette.surface,
+      surfaceContainerHigh: Palette.surface2,
+      outline: Color(0xFF58645F),
       surface: Palette.surface,
       onSurface: Palette.text,
       error: Palette.bad,
@@ -37,30 +45,45 @@ ThemeData buildTheme() {
       elevation: 0,
       scrolledUnderElevation: 0,
       centerTitle: false,
-      titleTextStyle: TextStyle(fontSize: 19, fontWeight: FontWeight.w500, color: Palette.textStrong),
+      titleTextStyle: TextStyle(fontSize: 21, fontWeight: FontWeight.w700, color: Palette.textStrong),
     ),
     cardTheme: const CardThemeData(
       color: Palette.surface,
       elevation: 0,
       margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(6))),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(16))),
     ),
-    dividerTheme: const DividerThemeData(color: Color(0xFF3A3835), thickness: 1, space: 1),
+    dividerTheme: const DividerThemeData(color: Color(0xFF35403C), thickness: 1, space: 1),
     textTheme: base.textTheme.apply(bodyColor: Palette.text, displayColor: Palette.textStrong),
-    listTileTheme: const ListTileThemeData(iconColor: Palette.dim, textColor: Palette.text),
+    listTileTheme: const ListTileThemeData(
+      iconColor: Palette.accent, textColor: Palette.textStrong, minVerticalPadding: 10,
+      titleTextStyle: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+      subtitleTextStyle: TextStyle(fontSize: 14, color: Palette.dim, height: 1.35),
+    ),
+    navigationBarTheme: const NavigationBarThemeData(
+      backgroundColor: Palette.surface, indicatorColor: Color(0xFF35482C),
+      elevation: 0, height: 72,
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true, fillColor: Palette.surface,
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+    ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         backgroundColor: Palette.accent,
-        foregroundColor: Colors.white,
-        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(4))),
+        foregroundColor: Palette.bg,
+        textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+        minimumSize: const Size(48, 48),
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(12))),
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         foregroundColor: Palette.textStrong,
-        side: const BorderSide(color: Color(0xFF4A4845)),
-        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(4))),
+        side: const BorderSide(color: Color(0xFF53605A)),
+        minimumSize: const Size(48, 48),
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(12))),
       ),
     ),
     snackBarTheme: const SnackBarThemeData(backgroundColor: Palette.surface2, contentTextStyle: TextStyle(color: Palette.textStrong)),
@@ -74,7 +97,7 @@ class SectionLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
-        child: Text(text, style: const TextStyle(fontSize: 13, color: Palette.dim, fontWeight: FontWeight.w600)),
+        child: Text(text, style: const TextStyle(fontSize: 13, letterSpacing: 0.7, color: Palette.accent, fontWeight: FontWeight.w700)),
       );
 }
 
@@ -145,7 +168,7 @@ class MoveStrip extends StatelessWidget {
 
     if (onTap != null) {
       return SizedBox(
-        height: 40,
+        height: 48,
         child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(
@@ -169,7 +192,7 @@ class MoveStrip extends StatelessWidget {
       );
     }
     return SizedBox(
-      height: 40,
+      height: 48,
       child: ListView.builder(
         scrollDirection: Axis.horizontal,
         reverse: true,

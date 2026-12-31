@@ -93,6 +93,7 @@ class Store extends ChangeNotifier {
   // Профиль
   String lichessNick = 'Atambek07';
   String chesscomNick = 'Atambek07';
+  int boardStyle = 0;
   int gameRating = 900;
   int puzzleRating = 900;
   List<int> gameRatingHistory = [];
@@ -159,6 +160,7 @@ class Store extends ChangeNotifier {
   void _fromJson(Map<String, dynamic> j) {
     lichessNick = j['lichessNick'] as String? ?? lichessNick;
     chesscomNick = j['chesscomNick'] as String? ?? chesscomNick;
+    boardStyle = j['boardStyle'] as int? ?? 0;
     gameRating = j['gameRating'] as int? ?? gameRating;
     puzzleRating = j['puzzleRating'] as int? ?? puzzleRating;
     gameRatingHistory = (j['gameRatingHistory'] as List? ?? []).cast<int>();
@@ -184,6 +186,7 @@ class Store extends ChangeNotifier {
   }
 
   Map<String, dynamic> _toJson() => {
+        'boardStyle': boardStyle,
         'lichessNick': lichessNick,
         'chesscomNick': chesscomNick,
         'gameRating': gameRating,
