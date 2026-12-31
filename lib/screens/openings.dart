@@ -19,35 +19,50 @@ class OpeningsScreen extends StatefulWidget {
 }
 
 class _OpeningsScreenState extends State<OpeningsScreen> {
+  String filter = 'Все';
+
   @override
   Widget build(BuildContext context) {
     final store = Store.instance;
     final groups = <String, List<RepLine>>{};
     for (final l in store.allLines) {
+      if (filter == 'Чёрные' && l.white) continue;
+      if (filter == 'Свои' && !l.custom) continue;
+      if (filter.startsWith('1.') && (!l.white || l.moves.isEmpty || l.moves.first.san != filter.substring(2))) continue;
       groups.putIfAbsent('${l.opening} · ${l.white ? 'белыми' : 'чёрными'}', () => []).add(l);
     }
     final due = store.dueCards().length;
     return Scaffold(
-      appBar: AppBar(title: const Text('Дебюты')),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AddOpeningScreen())).then((_) => setState(() {})),
-        icon: const Icon(Icons.add),
-        label: const Text('Добавить дебют'),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.only(bottom: 88),
+      appBar: AppBar(title: const Text('Дебюты'), actions: [
+        IconButton(tooltip: 'Добавить дебют', icon: const Icon(Icons.add_rounded),
+          onPressed: () async {
+            final count = store.customLines.length;
+            await Navigator.push(context, MaterialPageRoute(builder: (_) => const AddOpeningScreen()));
+            if (mounted && count < store.customLines.length) setState(() => filter = 'Свои');
+          }),
+      ]),
+      body: PageList(
         children: [
           Padding(
             padding: const EdgeInsets.all(16),
             child: FilledButton(
               onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ReviewSessionScreen())).then((_) => setState(() {})),
-              child: Text(due > 0 ? 'Повторение: $due к повторению' : 'Повторение (10 минут)'),
+              child: Text(due > 0 ? 'Повторить позиции · $due' : 'Повторение (10 минут)'),
             ),
           ),
+          Padding(padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Wrap(spacing: 6, children: [
+              for (final label in ['Все','1.e4','1.d4','Чёрные','Свои'])
+                ChoiceChip(label: Text(label), showCheckmark: false, labelPadding: const EdgeInsets.symmetric(horizontal: 3),
+                  selected: label == filter, onSelected: (_) => setState(() => filter = label)),
+            ])),
+          if (groups.isEmpty) const Padding(padding: EdgeInsets.all(20), child: Text('Нажмите «+», чтобы добавить вариант из каталога или на доске.')),
           for (final e in groups.entries) ...[
             SectionLabel(e.key.toUpperCase()),
             for (final l in e.value)
               ListTile(
+                leading: Icon(store.linePracticed.containsKey(l.id) ? Icons.check_circle : Icons.play_circle_outline,
+                    color: store.linePracticed.containsKey(l.id) ? Palette.good : Palette.dim),
                 title: Text(l.name),
                 subtitle: Text(_status(l)),
                 trailing: const Icon(Icons.chevron_right),

@@ -41,23 +41,23 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
       appBar: AppBar(title: const Text('Задачи')),
       body: db.puzzles.isEmpty
           ? const Center(child: CircularProgressIndicator())
-          : ListView(padding: const EdgeInsets.only(bottom: 24), children: [
+          : PageList(padding: const EdgeInsets.only(bottom: 24), children: [
               Padding(
-                padding: const EdgeInsets.all(16),
-                child: Text('Рейтинг в задачах: ${s.puzzleRating} · решено ${s.solvedPuzzles.length} из ${db.puzzles.length}',
-                    style: const TextStyle(color: Palette.dim)),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+                child: Card(child: Padding(padding: const EdgeInsets.all(18), child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Text('Ваш рейтинг', style: TextStyle(color: Palette.dim)),
+                    Text('${s.puzzleRating}', style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 10),
+                    FilledButton.icon(icon: const Icon(Icons.shuffle), label: const Text('Решать по рейтингу'),
+                      onPressed: () => _open(PuzzleSession(null))),
+                  ]))),
               ),
               ListTile(
                 leading: const Icon(Icons.today),
                 title: const Text('Задача дня'),
                 subtitle: Text(s.dailySolvedDay == dayKey(DateTime.now()) ? 'Решена сегодня' : 'Не решена'),
                 onTap: () => _open(PuzzleSession.daily()),
-              ),
-              ListTile(
-                leading: const Icon(Icons.shuffle),
-                title: const Text('Все темы вперемешку'),
-                subtitle: const Text('Задачи под ваш рейтинг'),
-                onTap: () => _open(PuzzleSession(null)),
               ),
               ListTile(
                 leading: const Icon(Icons.person_search_outlined),
@@ -68,6 +68,8 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
               const SectionLabel('ПО ТЕМАМ'),
               for (final t in themes)
                 ListTile(
+                  leading: Icon(const [Icons.call_split, Icons.link, Icons.looks_one_outlined, Icons.looks_two_outlined,
+                    Icons.warning_amber, Icons.trending_flat, Icons.open_in_full, Icons.view_week_outlined][themes.indexOf(t)]),
                   title: Text(puzzleThemesRu[t]!),
                   subtitle: Text(_themeLine(t)),
                   trailing: const Icon(Icons.chevron_right),
