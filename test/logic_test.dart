@@ -122,7 +122,7 @@ void main() {
     expect(db.isBook(['d4', 'd5', 'Bh6'], 3), isFalse);
     final before = Chess.initial, after = before.play(before.parseSan('d4')!);
     expect(reviewPly(before, after, 'd4', const PosEval(80, null, ['e2e4']), const PosEval(-10, null, []), 0, book: true).cls,
-        MoveClass.good);
+        MoveClass.book);
     final puzzles = File('assets/data/puzzles.csv').readAsLinesSync().map(PuzzleItem.parse).whereType<PuzzleItem>().toList();
     expect(puzzles.length, greaterThan(3000));
     for (final p in puzzles.take(200)) {

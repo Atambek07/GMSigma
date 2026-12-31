@@ -142,7 +142,7 @@ class _MyGamesScreenState extends State<MyGamesScreen> {
       progress = 0;
       status = 'Разбираю партии целиком: 0 из ${todo.length}';
     });
-    final eval = stockfishEvaluator(depth: 9);
+    final eval = stockfishEvaluator(depth: 9, multiPv: 2);
     try {
       for (var i = 0; i < todo.length; i++) {
         if (cancel) break;

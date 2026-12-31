@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'chess.dart';
 import 'engine.dart';
 import 'logic.dart';
@@ -9,15 +11,17 @@ class PlyReview {
   final MoveClass cls;
   final String text; // простое объяснение
   final List<String> tags; // hanging, missedMate, missedWin, opening, endgame
-  const PlyReview(this.evalWhite, this.bestUci, this.cls, this.text, this.tags);
+  final double? accuracy;
+  const PlyReview(this.evalWhite, this.bestUci, this.cls, this.text, this.tags, [this.accuracy]);
 
-  Map<String, dynamic> toJson() => {'e': evalWhite, 'b': bestUci, 'c': cls.index, 'x': text, 't': tags};
+  Map<String, dynamic> toJson() => {'e': evalWhite, 'b': bestUci, 'c': cls.index, 'x': text, 't': tags, 'a': accuracy};
   static PlyReview fromJson(Map<String, dynamic> j) => PlyReview(
         j['e'] as int? ?? 0,
         j['b'] as String?,
         MoveClass.values[(j['c'] as int? ?? 0).clamp(0, MoveClass.values.length - 1)],
         j['x'] as String? ?? '',
         (j['t'] as List? ?? []).cast<String>(),
+        (j['a'] as num?)?.toDouble(),
       );
 }
 
@@ -26,19 +30,25 @@ class PosEval {
   final int score;
   final int? mate;
   final List<String> pv;
-  const PosEval(this.score, this.mate, this.pv);
+  final int? second;
+  const PosEval(this.score, this.mate, this.pv, {this.second});
+
+  bool get onlyGoodMove => second != null && score >= -60 &&
+      winningChances(score) - winningChances(second!) >= 0.35;
+
 }
 
 typedef Evaluator = Future<PosEval> Function(Position pos);
 
 /// Оценка через Stockfish с обработкой конца партии.
-Evaluator stockfishEvaluator({int depth = 11}) => (Position pos) async {
+Evaluator stockfishEvaluator({int depth = 11, int multiPv = 1}) => (Position pos) async {
       if (pos.isCheckmate) return const PosEval(-10000, 0, []);
       if (pos.isStalemate || pos.isInsufficientMaterial) return const PosEval(0, null, []);
-      final r = await Stockfish.instance.search(pos.fen, SearchLimits(depth: depth));
+      final r = await Stockfish.instance.search(pos.fen, SearchLimits(depth: depth, multiPv: multiPv));
       final t = r.top;
-      if (t == null) return PosEval(0, null, [if (r.bestMove != null) r.bestMove!]);
-      return PosEval(t.score, t.mate, t.pv.isEmpty && r.bestMove != null ? [r.bestMove!] : t.pv);
+      if (t == null) throw StateError('Движок не вернул оценку позиции');
+      return PosEval(t.score, t.mate, t.pv.isEmpty && r.bestMove != null ? [r.bestMove!] : t.pv,
+          second: r.lines.length > 1 && r.lines[1].depth == t.depth ? r.lines[1].score : null);
     };
 
 /// Разбор партии: n+1 оценок для n ходов.
@@ -63,6 +73,23 @@ Future<List<PlyReview>> analyseGame(
   return out;
 }
 
+// Считаем жертву только при принятии в линии движка и без немедленного возврата материала.
+bool _sacrifice(Position before, Position after, String uci, PosEval reply) {
+  final to = parseUci(uci)?.to;
+  if (to == null || (pieceValue[after.board.roleAt(to)] ?? 0) < 3 ||
+      !hangingPieces(after, before.turn).contains(to) || reply.pv.isEmpty) {
+    return false;
+  }
+  int balance(Position p) => material(p, before.turn) - material(p, after.turn);
+  var pos = after;
+  for (final code in reply.pv.take(2)) {
+    final move = parseUci(code);
+    if (move == null || !pos.isLegal(move) || (pos == after && move.to != to)) return false;
+    pos = pos.play(move);
+  }
+  return balance(before) - balance(pos) >= 2 && (reply.pv.length >= 2 || pos.isGameOver);
+}
+
 /// Классификация и объяснение одного хода.
 /// [book] — ход из каталога дебютов: ошибкой не считается.
 PlyReview reviewPly(Position before, Position after, String san, PosEval eBefore, PosEval eAfter, int plyIndex,
@@ -75,8 +102,41 @@ PlyReview reviewPly(Position before, Position after, String san, PosEval eBefore
   final evalWhite = after.turn == Side.white ? eAfter.score : -eAfter.score;
 
   var cls = classifyMove(scoreBefore, scoreAfter);
-  if (book || (best != null && best == playedUci)) cls = MoveClass.good;
-  if (cls == MoveClass.good) return PlyReview(evalWhite, best, cls, '', const []);
+  final top = best != null && best == playedUci;
+  final drop = math.max(0.0, winningChances(scoreBefore) - winningChances(scoreAfter));
+  // Локальная метрика 0–100. Потеря 10 процентных пунктов даёт около 67 баллов.
+  final accuracy = book || top ? 100.0 : 100 * math.exp(-2 * drop);
+  if (book) {
+    cls = MoveClass.book;
+  } else if (top) {
+    if (scoreAfter >= -50 && scoreBefore < 400 && _sacrifice(before, after, best, eAfter)) {
+      cls = MoveClass.brilliant;
+    } else {
+      cls = eBefore.onlyGoodMove ? MoveClass.great : MoveClass.best;
+    }
+  } else if (eBefore.mate != null && eBefore.mate! > 0 && (eAfter.mate ?? 0) < 0) {
+    cls = MoveClass.excellent;
+  } else if (cls == MoveClass.good) {
+    if (eAfter.onlyGoodMove && scoreAfter >= -50 && !after.isCheck) {
+      cls = MoveClass.tricky;
+    } else if (scoreBefore - scoreAfter <= 20) {
+      cls = MoveClass.excellent;
+    }
+  } else if (scoreBefore >= 150 && scoreAfter.abs() <= 60) {
+    cls = MoveClass.miss;
+  }
+  if (!cls.isError) {
+    final explanation = switch (cls) {
+      MoveClass.book => 'Ход есть в каталоге дебютов.',
+      MoveClass.brilliant => 'Жертва фигуры оправдана. После взятия позиция остаётся как минимум близкой к равной.',
+      MoveClass.great => 'По оценке движка второй вариант заметно хуже.',
+      MoveClass.tricky => 'У соперника только один сильный ответ по оценке движка.',
+      MoveClass.best => 'Первый выбор движка.',
+      MoveClass.excellent => 'Оценка близка к лучшему продолжению.',
+      _ => 'Ход сохраняет шансы в позиции.',
+    };
+    return PlyReview(evalWhite, best, cls, explanation, const [], accuracy);
+  }
 
   final tags = <String>[];
   final parts = <String>[];
@@ -121,7 +181,7 @@ PlyReview reviewPly(Position before, Position after, String san, PosEval eBefore
   if (plyIndex < 20) tags.add('opening');
   if (material(before, Side.white) + material(before, Side.black) <= 26) tags.add('endgame');
 
-  return PlyReview(evalWhite, best, cls, parts.join(' '), tags);
+  return PlyReview(evalWhite, best, cls, parts.join(' '), tags, accuracy);
 }
 
 String _plural(int n) {

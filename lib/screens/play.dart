@@ -396,7 +396,7 @@ class _GameScreenState extends State<GameScreen> {
     final go = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: Text('${r!.cls == MoveClass.blunder ? 'Зевок' : 'Ошибка'}? ${ruSan(san)}'),
+        title: Text('${moveClassRu[r!.cls]}? ${ruSan(san)}'),
         content: Text(r.text.isEmpty ? 'Движок считает этот ход ошибкой.' : r.text),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Подумать ещё')),

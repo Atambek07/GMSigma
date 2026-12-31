@@ -9,7 +9,20 @@ import '../store.dart';
 import '../ui.dart';
 import 'analysis_board.dart';
 
-/// Разбор партии: движок отмечает неточности, ошибки и зевки и показывает лучший ход.
+Color _color(MoveClass c) => switch (c) {
+  MoveClass.brilliant => const Color(0xFF36DFCC),
+  MoveClass.great => const Color(0xFF63ADFF),
+  MoveClass.best => const Color(0xFF81D444),
+  MoveClass.excellent => const Color(0xFF67C98B),
+  MoveClass.good => const Color(0xFFABD58E),
+  MoveClass.book => const Color(0xFFD0AE85),
+  MoveClass.tricky => const Color(0xFFC59CFF),
+  MoveClass.inaccuracy => const Color(0xFFFFD354),
+  MoveClass.mistake => const Color(0xFFFF973F),
+  MoveClass.miss => const Color(0xFFFF818F),
+  MoveClass.blunder => const Color(0xFFFF5252),
+};
+
 class ReviewScreen extends StatefulWidget {
   final SavedGame game;
   const ReviewScreen({super.key, required this.game});
@@ -56,7 +69,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
       final r = await analyseGame(
         positions,
         sans,
-        stockfishEvaluator(depth: 11),
+        stockfishEvaluator(depth: 11, multiPv: 2),
         onProgress: (d, t) {
           if (mounted) setState(() => progress = d / t);
         },
@@ -117,13 +130,6 @@ class _ReviewScreenState extends State<ReviewScreen> {
     await s.save();
     if (mounted) toast(context, n == 0 ? 'Ошибок для тренировки нет' : 'Добавлено позиций в повторение: $n (первое — завтра)');
   }
-
-  Color? _color(MoveClass c) => switch (c) {
-        MoveClass.inaccuracy => Palette.inaccuracy,
-        MoveClass.mistake => Palette.mistake,
-        MoveClass.blunder => Palette.blunder,
-        MoveClass.good => null,
-      };
 
   @override
   Widget build(BuildContext context) {
@@ -222,7 +228,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
     if (p.cls == MoveClass.good) {
       return InfoBox('$who ${ruSan(sans[i])} · оценка $ev', color: Palette.good);
     }
-    final color = _color(p.cls)!;
+    final color = _color(p.cls);
     return InfoBox('${moveClassRu[p.cls]}: ${ruSan(sans[i])} (${who.toLowerCase()}) · оценка $ev\n${p.text}', color: color);
   }
 
@@ -291,13 +297,8 @@ class _GraphPainter extends CustomPainter {
     canvas.drawPath(path, Paint()..color = const Color(0xFFD0D0D0));
     canvas.drawLine(Offset(0, size.height / 2), Offset(size.width, size.height / 2), Paint()..color = const Color(0x66888888));
     for (var i = 0; i < review.length; i++) {
-      final c = switch (review[i].cls) {
-        MoveClass.inaccuracy => Palette.inaccuracy,
-        MoveClass.mistake => Palette.mistake,
-        MoveClass.blunder => Palette.blunder,
-        MoveClass.good => null,
-      };
-      if (c != null) canvas.drawCircle(Offset((i + 1) * w, y(review[i].evalWhite)), 3, Paint()..color = c);
+      final c = _color(review[i].cls);
+      if (review[i].cls != MoveClass.good) canvas.drawCircle(Offset((i + 1) * w, y(review[i].evalWhite)), 3, Paint()..color = c);
     }
     if (current >= 0) {
       final x = (current + 1) * w;
