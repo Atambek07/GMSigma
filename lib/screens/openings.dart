@@ -435,7 +435,7 @@ class _ReviewSessionScreenState extends State<ReviewSessionScreen> {
         children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-        child: Text('${i + 1} из ${queue.length} · $src', style: const TextStyle(color: Palette.dim)),
+        child: Text('${i + 1} из ${queue.length} · $src', style: TextStyle(color: Palette.dim)),
       ),
       if (answered == null)
         InfoBox('Ход ${side == Side.white ? 'белых' : 'чёрных'}. Какой ход по вашему репертуару?')
@@ -632,7 +632,7 @@ class _AddOpeningScreenState extends State<AddOpeningScreen> {
           child: const Text('Сохранить вариант'),
         ),
       ),
-      const Padding(
+      Padding(
         padding: EdgeInsets.fromLTRB(12, 0, 12, 24),
         child: Text('Сыграйте ходы за обе стороны. Для своих ходов можно добавить пояснение «зачем».', style: TextStyle(color: Palette.dim)),
       ),

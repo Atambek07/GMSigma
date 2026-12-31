@@ -46,11 +46,11 @@ class LessonsScreen extends StatelessWidget {
               leading: CircleAvatar(backgroundColor: Palette.surface2, child: Text('${lessons.indexOf(l) + 1}')),
               title: Text(l.title),
               subtitle: done.contains(l.id)
-                  ? const Text('Задания выполнены', style: TextStyle(color: Palette.good))
+                  ? Text('Задания выполнены', style: TextStyle(color: Palette.good))
                   : l.parts.any((p) => p.task.isNotEmpty)
                   ? Text(read.contains(l.id) ? 'Прочитан · есть задания на доске' : 'Есть задания на доске')
                   : null,
-              trailing: read.contains(l.id) ? const Icon(Icons.check, color: Palette.good) : const Icon(Icons.chevron_right),
+              trailing: read.contains(l.id) ? Icon(Icons.check, color: Palette.good) : const Icon(Icons.chevron_right),
               onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => LessonScreen(lesson: l))),
             ),
         ],
@@ -86,7 +86,7 @@ class _LessonScreenState extends State<LessonScreen> {
         for (final p in l.parts) ...[
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-            child: Text(p.text, style: const TextStyle(fontSize: 16, height: 1.45, color: Palette.textStrong)),
+            child: Text(p.text, style: TextStyle(fontSize: 16, height: 1.45, color: Palette.textStrong)),
           ),
           if (p.fen != null && p.task.isNotEmpty)
             LessonTask(part: p, onSolved: () => _solved(p), onPlay: () => _play(p))
@@ -145,7 +145,7 @@ class _LessonScreenState extends State<LessonScreen> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
           child: Row(children: [
-            Expanded(child: Text(p.playHint ?? '', style: const TextStyle(color: Palette.dim))),
+            Expanded(child: Text(p.playHint ?? '', style: TextStyle(color: Palette.dim))),
             const SizedBox(width: 8),
             FilledButton(onPressed: () => _play(p), child: const Text('Разыграть')),
           ]),
@@ -200,7 +200,7 @@ class _LessonTaskState extends State<LessonTask> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
           child: Text('Задание: ход ${side == Side.white ? 'белых' : 'чёрных'}. ${p.playHint ?? 'Найдите лучший ход.'}',
-              style: const TextStyle(color: Palette.accent, fontWeight: FontWeight.w600)),
+              style: TextStyle(color: Palette.accent, fontWeight: FontWeight.w600)),
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 40),

@@ -99,6 +99,11 @@ class Store extends ChangeNotifier {
   String lichessNick = 'Atambek07';
   String chesscomNick = 'Atambek07';
   int boardStyle = 0;
+  bool lightTheme = false;
+  int pieceSet = 0; // 0 — рисунки, 1 — шрифтовые символы
+  bool animations = true;
+  bool moveSound = false;
+  bool haptics = false;
   int gameRating = 900;
   int puzzleRating = 900;
   List<int> gameRatingHistory = [];
@@ -176,6 +181,11 @@ class Store extends ChangeNotifier {
     lichessNick = j['lichessNick'] as String? ?? lichessNick;
     chesscomNick = j['chesscomNick'] as String? ?? chesscomNick;
     boardStyle = j['boardStyle'] as int? ?? 0;
+    lightTheme = j['lightTheme'] as bool? ?? false;
+    pieceSet = j['pieceSet'] as int? ?? 0;
+    animations = j['animations'] as bool? ?? true;
+    moveSound = j['moveSound'] as bool? ?? false;
+    haptics = j['haptics'] as bool? ?? false;
     gameRating = j['gameRating'] as int? ?? gameRating;
     puzzleRating = j['puzzleRating'] as int? ?? puzzleRating;
     gameRatingHistory = (j['gameRatingHistory'] as List? ?? []).cast<int>();
@@ -213,6 +223,11 @@ class Store extends ChangeNotifier {
 
   Map<String, dynamic> _toJson() => {
         'boardStyle': boardStyle,
+        'lightTheme': lightTheme,
+        'pieceSet': pieceSet,
+        'animations': animations,
+        'moveSound': moveSound,
+        'haptics': haptics,
         'lichessNick': lichessNick,
         'chesscomNick': chesscomNick,
         'gameRating': gameRating,

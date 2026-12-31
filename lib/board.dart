@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'chess.dart';
@@ -63,6 +64,12 @@ class _ChessBoardState extends State<ChessBoard> {
       _selectedSq = null;
       _computeDests();
     }
+    // Звук и вибрация только на один новый ход, а не на перемотку разбора.
+    if (old.position != widget.position && widget.position.ply == old.position.ply + 1) {
+      final s = Store.instance;
+      if (s.moveSound) SystemSound.play(SystemSoundType.click);
+      if (s.haptics) HapticFeedback.selectionClick();
+    }
   }
 
   void _computeDests() {
@@ -119,7 +126,7 @@ class _ChessBoardState extends State<ChessBoard> {
                 for (final r in [Role.queen, Role.rook, Role.bishop, Role.knight])
                   InkWell(
                     onTap: () => Navigator.pop(ctx, r),
-                    child: Image.asset(pieceAsset(Piece(color: color, role: r)), width: 56),
+                    child: SizedBox.square(dimension: 56, child: PieceView(Piece(color: color, role: r))),
                   ),
               ],
             ),
@@ -190,13 +197,24 @@ class _ChessBoardState extends State<ChessBoard> {
             ),
             for (final (s, piece) in pos.board.pieces)
               if (s != _dragFrom)
-                Positioned(
-                  left: _squareOrigin(s, size).dx,
-                  top: _squareOrigin(s, size).dy,
-                  width: sq,
-                  height: sq,
-                  child: IgnorePointer(child: Image.asset(pieceAsset(piece), gaplessPlayback: true)),
-                ),
+                if (Store.instance.animations && widget.lastMove?.$2 == s && widget.lastMove?.$1 != s)
+                  // Короткий проезд фигуры с поля хода; новый ключ — новая анимация только для новой позиции.
+                  TweenAnimationBuilder<Offset>(
+                    key: ValueKey('${pos.fen}|$s'),
+                    tween: Tween(begin: _squareOrigin(widget.lastMove!.$1, size), end: _squareOrigin(s, size)),
+                    duration: const Duration(milliseconds: 160),
+                    curve: Curves.easeOut,
+                    builder: (_, o, child) => Positioned(left: o.dx, top: o.dy, width: sq, height: sq, child: child!),
+                    child: IgnorePointer(child: PieceView(piece)),
+                  )
+                else
+                  Positioned(
+                    left: _squareOrigin(s, size).dx,
+                    top: _squareOrigin(s, size).dy,
+                    width: sq,
+                    height: sq,
+                    child: IgnorePointer(child: PieceView(piece)),
+                  ),
             if (widget.arrows.isNotEmpty)
               IgnorePointer(
                 child: CustomPaint(
@@ -210,7 +228,7 @@ class _ChessBoardState extends State<ChessBoard> {
                 top: _dragPos!.dy - sq * 1.25,
                 width: sq * 1.5,
                 height: sq * 1.5,
-                child: IgnorePointer(child: Image.asset(pieceAsset(pos.board.pieceAt(_dragFrom!)!))),
+                child: IgnorePointer(child: PieceView(pos.board.pieceAt(_dragFrom!)!)),
               ),
           ]),
         );
@@ -220,6 +238,39 @@ class _ChessBoardState extends State<ChessBoard> {
 }
 
 String pieceAsset(Piece p) => 'assets/pieces/${p.color == Side.white ? 'w' : 'b'}${p.role.uppercaseLetter}.png';
+
+const _glyphs = {
+  Role.king: '\u265A',
+  Role.queen: '\u265B',
+  Role.rook: '\u265C',
+  Role.bishop: '\u265D',
+  Role.knight: '\u265E',
+  Role.pawn: '\u265F',
+};
+
+/// Фигура выбранного набора: рисунок из assets или символ шрифта (без дополнительных файлов).
+class PieceView extends StatelessWidget {
+  final Piece piece;
+  const PieceView(this.piece, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    if (Store.instance.pieceSet != 1) return Image.asset(pieceAsset(piece), gaplessPlayback: true);
+    final white = piece.color == Side.white;
+    final edge = white ? Colors.black : Colors.white70;
+    return FittedBox(
+      child: Text(
+        // U+FE0E просит текстовое начертание, иначе пешка может стать эмодзи.
+        '${_glyphs[piece.role]}\uFE0E',
+        style: TextStyle(
+          color: white ? Colors.white : Colors.black,
+          height: 1.1,
+          shadows: [for (final o in const [Offset(1, 1), Offset(-1, -1), Offset(1, -1), Offset(-1, 1)]) Shadow(color: edge, offset: o)],
+        ),
+      ),
+    );
+  }
+}
 
 class _BoardPainter extends CustomPainter {
   final bool flipped;

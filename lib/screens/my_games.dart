@@ -265,7 +265,7 @@ class _MyGamesScreenState extends State<MyGamesScreen> {
         if (history && s.imported.isNotEmpty) SectionLabel('ЗАГРУЖЕННЫЕ (${s.imported.length})'),
         if (history) for (final g in s.imported.take(100)) GameTile(game: g, onChanged: () => setState(() {})),
         if (s.imported.isEmpty)
-          const Padding(
+          Padding(
             padding: EdgeInsets.all(16),
             child: Text('Загрузите партии, чтобы увидеть статистику дебютов и потренировать позиции, где вы ошибаетесь.',
                 style: TextStyle(color: Palette.dim)),

@@ -66,7 +66,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
                         children: [
                           Text(
                             'Рейтинг задач · ${s.puzzleRating}',
-                            style: const TextStyle(color: Palette.accent, fontWeight: FontWeight.w700),
+                            style: TextStyle(color: Palette.accent, fontWeight: FontWeight.w700),
                           ),
                           const SizedBox(height: 8),
                           const Text('Тренировка для вас', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
@@ -78,7 +78,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
                               if (focus.isNotEmpty) 'В фокусе — $focus',
                               if (focus.isEmpty) 'Сложность меняется после каждого ответа.',
                             ].join('\n'),
-                            style: const TextStyle(color: Palette.dim),
+                            style: TextStyle(color: Palette.dim),
                           ),
                           const SizedBox(height: 14),
                           SizedBox(
@@ -127,7 +127,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
                   onTap: () => _open(PuzzleSession(null, mode: TrainingMode.sprint)),
                 ),
                 ListTile(
-                  leading: const Icon(Icons.local_fire_department, color: Palette.warn),
+                  leading: Icon(Icons.local_fire_department, color: Palette.warn),
                   title: const Text('До первой ошибки'),
                   subtitle: Text('Лучшая серия · ${s.streakBest}'),
                   onTap: () => _open(PuzzleSession(null, mode: TrainingMode.streak)),
@@ -420,7 +420,7 @@ class _PuzzleScreenState extends State<PuzzleScreen> {
                 runSpacing: 4,
                 children: [
                   Text('Верно ${session.solved}   ·   Ошибок ${session.missed.length}'),
-                  if (session.reason.isNotEmpty) Text(session.reason, style: const TextStyle(color: Palette.dim)),
+                  if (session.reason.isNotEmpty) Text(session.reason, style: TextStyle(color: Palette.dim)),
                 ],
               ),
             ),
@@ -465,7 +465,7 @@ class _PuzzleScreenState extends State<PuzzleScreen> {
               'В партии вы сыграли ${ruSan(source.game.sans[source.ply])}. Выбор движка — ${ruSan(best ?? puzzle.moves[1])}.',
             ),
             if (source.review?.text.isNotEmpty ?? false)
-              Text(source.review!.text, style: const TextStyle(color: Palette.dim)),
+              Text(source.review!.text, style: TextStyle(color: Palette.dim)),
             TextButton(
               onPressed: () => Navigator.push(
                 context,
@@ -481,10 +481,10 @@ class _PuzzleScreenState extends State<PuzzleScreen> {
             ),
             Text(
               puzzle.themes.map((t) => puzzleThemesRu[t] ?? t).join(' · '),
-              style: const TextStyle(color: Palette.dim),
+              style: TextStyle(color: Palette.dim),
             ),
           ],
-          if (next != null) Text('Повторение · ${next.due}', style: const TextStyle(color: Palette.accent)),
+          if (next != null) Text('Повторение · ${next.due}', style: TextStyle(color: Palette.accent)),
         ],
       ),
     );
@@ -516,7 +516,7 @@ class _PuzzleScreenState extends State<PuzzleScreen> {
                   if (session.own > 0) 'Из ваших партий · ${session.own}',
                   if (session.repeats > 0) 'Повторений · ${session.repeats}',
                 ].join('   ·   '),
-                style: const TextStyle(color: Palette.dim),
+                style: TextStyle(color: Palette.dim),
               ),
             const SizedBox(height: 14),
             LinearProgressIndicator(value: session.solved / n, minHeight: 8),
@@ -543,7 +543,7 @@ class _PuzzleScreenState extends State<PuzzleScreen> {
                 child: Text('Разобрать ошибки · ${session.missed.length}'),
               ),
               const SizedBox(height: 10),
-              const Text('Пропущенные позиции вернутся в повторение завтра.', style: TextStyle(color: Palette.dim)),
+              Text('Пропущенные позиции вернутся в повторение завтра.', style: TextStyle(color: Palette.dim)),
             ],
           ],
           const SizedBox(height: 18),

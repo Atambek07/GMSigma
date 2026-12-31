@@ -103,7 +103,7 @@ class _OpeningTreeScreenState extends State<OpeningTreeScreen> {
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
             child: Text(
               sans.isEmpty ? 'Начальная позиция' : movesToPgn(sans, russian: true),
-              style: const TextStyle(color: Palette.dim),
+              style: TextStyle(color: Palette.dim),
             ),
           ),
           Row(children: [

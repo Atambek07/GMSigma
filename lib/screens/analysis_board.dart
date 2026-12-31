@@ -183,11 +183,11 @@ class _AnalysisBoardScreenState extends State<AnalysisBoardScreen> {
         if (error != null) InfoBox(error!, color: Palette.bad),
         // База мастеров привязана к ходам от начальной позиции.
         if (positions.first.fen == Chess.initial.fen) MastersPanel(sans: sans.take(ply).toList()),
-        if (pos.isCheckmate) const InfoBox('Мат', color: Palette.accent),
-        if (pos.isStalemate) const InfoBox('Пат', color: Palette.accent),
+        if (pos.isCheckmate) InfoBox('Мат', color: Palette.accent),
+        if (pos.isStalemate) InfoBox('Пат', color: Palette.accent),
         if (engineOn && !pos.isGameOver)
           r == null
-              ? const InfoBox('Считаю…', color: Palette.dim)
+              ? InfoBox('Считаю…', color: Palette.dim)
               : Column(children: [
                   for (final l in r.lines)
                     ListTile(
@@ -195,7 +195,7 @@ class _AnalysisBoardScreenState extends State<AnalysisBoardScreen> {
                       leading: SizedBox(
                         width: 60,
                         child: Text(_score(l),
-                            style: const TextStyle(fontSize: 16, color: Palette.textStrong, fontWeight: FontWeight.w600)),
+                            style: TextStyle(fontSize: 16, color: Palette.textStrong, fontWeight: FontWeight.w600)),
                       ),
                       title: Text(_pvSan(l.pv), maxLines: 1, overflow: TextOverflow.ellipsis),
                       subtitle: Text('глубина ${l.depth}'),
@@ -203,7 +203,7 @@ class _AnalysisBoardScreenState extends State<AnalysisBoardScreen> {
                 ]),
         Padding(
           padding: const EdgeInsets.all(16),
-          child: SelectableText('FEN: ${pos.fen}', style: const TextStyle(color: Palette.dim, fontSize: 12)),
+          child: SelectableText('FEN: ${pos.fen}', style: TextStyle(color: Palette.dim, fontSize: 12)),
         ),
       ]),
     );
@@ -347,7 +347,7 @@ class _BoardEditorScreenState extends State<BoardEditorScreen> {
           ]),
         ),
         if (!ok)
-          const Padding(
+          Padding(
             padding: EdgeInsets.only(top: 12),
             child: InfoBox('Позиция невозможна: нужен ровно один король каждого цвета, пешки не на 1-й и 8-й горизонталях, '
                 'и не должно быть шаха стороне, которая не ходит.', color: Palette.warn),
@@ -371,7 +371,7 @@ class _BoardEditorScreenState extends State<BoardEditorScreen> {
           color: sel ? Palette.accent.withValues(alpha: 0.4) : Palette.surface,
           borderRadius: BorderRadius.circular(4),
         ),
-        child: Image.asset(pieceAsset(p)),
+        child: PieceView(p),
       ),
     );
   }

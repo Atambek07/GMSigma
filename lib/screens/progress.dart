@@ -107,7 +107,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
       dense: true,
       title: Text(title),
       subtitle: Text(g.reviewed == 0 ? 'Нет разобранных партий' : 'на партию · ${g.rate(refs)!.toStringAsFixed(2)}'),
-      trailing: Text('${refs.length}', style: const TextStyle(color: Palette.textStrong)),
+      trailing: Text('${refs.length}', style: TextStyle(color: Palette.textStrong)),
       onTap: refs.isEmpty ? null : () => _refs(title, refs),
     );
 
@@ -131,9 +131,9 @@ class _ProgressScreenState extends State<ProgressScreen> {
             spacing: 16, runSpacing: 14, alignment: WrapAlignment.spaceBetween,
             crossAxisAlignment: WrapCrossAlignment.center, children: [
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Icon(Icons.local_fire_department_rounded, color: Palette.warn, size: 30),
+                Icon(Icons.local_fire_department_rounded, color: Palette.warn, size: 30),
                 Text('${s.streak} дн. подряд', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
-                const Text('Последние 5 недель', style: TextStyle(color: Palette.dim, fontSize: 13)),
+                Text('Последние 5 недель', style: TextStyle(color: Palette.dim, fontSize: 13)),
               ]),
               _Calendar(days: s.activeDays),
             ]))),
@@ -141,10 +141,10 @@ class _ProgressScreenState extends State<ProgressScreen> {
         const SectionLabel('ЧТО ТРЕНИРОВАТЬ СЕГОДНЯ'),
         for (final r in recs)
           ListTile(
-            leading: const Icon(Icons.lightbulb_outline, color: Palette.accent),
+            leading: Icon(Icons.lightbulb_outline, color: Palette.accent),
             title: Text(r.title),
             subtitle: Text(r.why),
-            trailing: const Icon(Icons.play_arrow_rounded, color: Palette.accent),
+            trailing: Icon(Icons.play_arrow_rounded, color: Palette.accent),
             onTap: () => _run(r),
           ),
         const SectionLabel('ПЕРИОД И ФИЛЬТРЫ'),
@@ -164,7 +164,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
           _stat(e.key, '${e.value.games} парт. · ${_pct(e.value.score, e.value.games)}'),
         const SectionLabel('ЗАДАЧИ ЗА ПЕРИОД'),
         if (p.first + p.repeats == 0)
-          const Padding(
+          Padding(
             padding: EdgeInsets.symmetric(horizontal: 16),
             child: Text('Ответы на задачи с датой сохраняются с версии 1.8.0.', style: TextStyle(color: Palette.dim)),
           )
@@ -183,7 +183,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
         _stat('Загружено моих партий', '${s.imported.length}'),
         const SectionLabel('СЛАБЫЕ ТЕМЫ В ЗАДАЧАХ'),
         if (themes.isEmpty)
-          const Padding(
+          Padding(
             padding: EdgeInsets.symmetric(horizontal: 16),
             child: Text('Решите хотя бы по 3 задачи в темах, чтобы увидеть слабые места.', style: TextStyle(color: Palette.dim)),
           ),
@@ -196,7 +196,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
           ),
         const SectionLabel('ТИПИЧНЫЕ ОШИБКИ В ПАРТИЯХ'),
         if (tags.isEmpty)
-          const Padding(
+          Padding(
             padding: EdgeInsets.symmetric(horizontal: 16),
             child: Text('Появятся после разбора партий движком.', style: TextStyle(color: Palette.dim)),
           ),
@@ -207,7 +207,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
     );
   }
 
-  Widget _stat(String a, String b) => ListTile(dense: true, title: Text(a), trailing: Text(b, style: const TextStyle(color: Palette.textStrong)));
+  Widget _stat(String a, String b) => ListTile(dense: true, title: Text(a), trailing: Text(b, style: TextStyle(color: Palette.textStrong)));
 }
 
 class _RatingCard extends StatelessWidget {
@@ -224,8 +224,8 @@ class _RatingCard extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(title, style: const TextStyle(color: Palette.dim)),
-          Text('$rating', style: const TextStyle(fontSize: 28, color: Palette.textStrong, fontWeight: FontWeight.w500)),
+          Text(title, style: TextStyle(color: Palette.dim)),
+          Text('$rating', style: TextStyle(fontSize: 28, color: Palette.textStrong, fontWeight: FontWeight.w500)),
           if (delta != 0)
             Text('${delta > 0 ? '+' : ''}$delta', style: TextStyle(color: delta > 0 ? Palette.good : Palette.bad)),
           const SizedBox(height: 8),

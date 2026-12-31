@@ -601,9 +601,9 @@ class _GameScreenState extends State<GameScreen> {
           if (over)
             InfoBox(_resultText(), color: Palette.accent)
           else if (checkingMove)
-            const InfoBox('Проверяю ход…', color: Palette.dim)
+            InfoBox('Проверяю ход…', color: Palette.dim)
           else if (thinking)
-            const InfoBox('Компьютер думает…', color: Palette.dim)
+            InfoBox('Компьютер думает…', color: Palette.dim)
           else if (safetyText != null)
             InfoBox(safetyText, color: Palette.warn),
           Padding(
