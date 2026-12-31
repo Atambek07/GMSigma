@@ -66,6 +66,8 @@ void main() {
       await t.pumpAndSettle();
       expect(t.takeException(), isNull);
     }
+    await t.ensureVisible(find.text('Играть'));
+    await t.pumpAndSettle();
     await t.tap(find.text('Играть'));
     await t.pumpAndSettle();
     expect(find.text('Начать партию'), findsOneWidget);

@@ -19,6 +19,7 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   int? reminder; // минуты от полуночи, null — выключено
   bool loaded = false;
+  bool allowed = true; // уведомления разрешены в Android
 
   @override
   void initState() {
@@ -33,12 +34,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }).catchError((Object _) {
       if (mounted) setState(() => loaded = true);
     });
+    _checkAllowed();
+  }
+
+  Future<void> _checkAllowed() async {
+    try {
+      final ok = await _channel.invokeMethod<bool>('notificationsAllowed');
+      if (mounted) setState(() => allowed = ok ?? true);
+    } catch (_) {
+      // Канал недоступен (тесты) — предупреждение не показываем.
+    }
   }
 
   Future<void> _setReminder(int? minutes) async {
     try {
       await _channel.invokeMethod('setReminder', {'minutes': minutes});
       setState(() => reminder = minutes);
+      // Запрос разрешения асинхронный: проверяем чуть позже, после ответа пользователя.
+      Future<void>.delayed(const Duration(seconds: 3), _checkAllowed);
     } catch (e) {
       if (mounted) toast(context, 'Не удалось: $e');
     }
@@ -172,9 +185,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
           value: reminder != null,
           onChanged: loaded ? (v) => _setReminder(v ? 19 * 60 : null) : null,
           title: const Text('Напоминать каждый день'),
-          subtitle: const Text('Задача дня и повторения. Если сегодня всё сделано — не беспокоит.'),
+          subtitle: const Text('Задача дня и повторения. Если план дня выполнен — не беспокоит.'),
         ),
         if (reminder != null) ...[
+          if (!allowed)
+            InfoBox('Уведомления для GMSigma запрещены в настройках Android — напоминание не появится.', color: Palette.warn),
           ListTile(
             title: const Text('Время'),
             trailing: Text(_fmt(reminder!), style: TextStyle(fontSize: 18, color: Palette.textStrong)),

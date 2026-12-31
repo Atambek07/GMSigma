@@ -134,16 +134,18 @@ class _OpeningTreeScreenState extends State<OpeningTreeScreen> {
               ),
               icon: const Icon(Icons.sports_esports_outlined),
             ),
-            const Spacer(),
             if (line != null)
-              Flexible(
-                child: TextButton.icon(
-                  onPressed: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => LineTrainerScreen(line: line)),
-                  ).then((_) => setState(() {})),
-                  icon: const Icon(Icons.psychology_alt_outlined),
-                  label: const Text('Проверить по памяти'),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => LineTrainerScreen(line: line)),
+                    ).then((_) => setState(() {})),
+                    icon: const Icon(Icons.psychology_alt_outlined),
+                    label: const Text('Проверить по памяти'),
+                  ),
                 ),
               ),
           ]),

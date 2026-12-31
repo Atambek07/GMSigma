@@ -381,7 +381,7 @@ class _PuzzleScreenState extends State<PuzzleScreen> {
   @override
   Widget build(BuildContext context) {
     final title = switch (session.mode) {
-      TrainingMode.personal => 'Для вас · ${session.seen.length}/10',
+      TrainingMode.personal => 'Для вас · ${session.seen.length}/${session.limit}',
       TrainingMode.daily => 'Задача дня',
       TrainingMode.review => 'Повторение',
       TrainingMode.sprint => 'Спринт · ${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}',
@@ -424,7 +424,7 @@ class _PuzzleScreenState extends State<PuzzleScreen> {
                 ],
               ),
             ),
-          if (session.mode == TrainingMode.personal) LinearProgressIndicator(value: session.answered / 10),
+          if (session.limit case final n? when n > 0 && !session.daily) LinearProgressIndicator(value: session.answered / n),
           InfoBox(message, color: msgColor),
           Padding(
             padding: const EdgeInsets.all(12),
@@ -532,14 +532,10 @@ class _PuzzleScreenState extends State<PuzzleScreen> {
             if (session.missed.isNotEmpty) ...[
               const SizedBox(height: 16),
               FilledButton(
-                onPressed: () => Navigator.pushReplacement(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => PuzzleScreen(
-                      session: PuzzleSession(null, mode: TrainingMode.retry, retry: session.missed),
-                    ),
-                  ),
-                ),
+                onPressed: () {
+                  final retry = PuzzleSession(null, mode: TrainingMode.retry, retry: session.missed);
+                  Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => PuzzleScreen(session: retry)));
+                },
                 child: Text('Разобрать ошибки · ${session.missed.length}'),
               ),
               const SizedBox(height: 10),

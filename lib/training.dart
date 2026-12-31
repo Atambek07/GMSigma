@@ -66,7 +66,7 @@ class PuzzleSession {
   final List<PuzzleItem> retry;
   final Set<String> seen = {};
   // Одна и та же позиция может прийти из разных партий под разными id.
-  final Set<String> seenFens = {};
+  final Set<String> seenFens;
   final _rnd = math.Random();
   final missed = <PuzzleItem>[];
   int solved = 0;
@@ -77,18 +77,24 @@ class PuzzleSession {
   String reason = '';
   /// Сначала свои позиции с этим тегом разбора (например, hanging), затем задачи темы [theme] по рейтингу.
   final String? ownTag;
-  PuzzleSession(this.theme, {this.mode = TrainingMode.practice, this.retry = const [], this.ownTag});
+  /// Предел задач для блока ежедневного плана; null — по правилам режима.
+  final int? cap;
+  /// Вызывается после каждого учтённого ответа: план сохраняет прогресс блока сразу.
+  final void Function(PuzzleItem item, bool ok)? onAnswer;
+  /// [seenFens] можно разделить между блоками плана, чтобы позиция не повторялась из разных источников.
+  PuzzleSession(this.theme, {this.mode = TrainingMode.practice, this.retry = const [], this.ownTag, this.cap, this.onAnswer, Set<String>? seenFens})
+    : seenFens = seenFens ?? {};
   PuzzleSession.daily() : this(null, mode: TrainingMode.daily);
 
   bool get daily => mode == TrainingMode.daily;
   bool get competitive => mode == TrainingMode.sprint || mode == TrainingMode.streak;
   bool get rated => mode == TrainingMode.practice || mode == TrainingMode.personal || daily;
   int get answered => solved + missed.length;
-  int? get limit => mode == TrainingMode.personal || ownTag != null
+  int? get limit => cap ?? (mode == TrainingMode.personal || ownTag != null
       ? 10
       : mode == TrainingMode.retry
       ? retry.length
-      : null;
+      : null);
   int get target => (Store.instance.puzzleRating + adjustment).clamp(500, 1500);
 
   void answer(PuzzleItem item, bool ok) {
@@ -98,6 +104,7 @@ class PuzzleSession {
       missed.add(item);
     }
     if (item.rating > 0) adjustment = (adjustment + (ok ? 30 : -60)).clamp(-150, 150);
+    onAnswer?.call(item, ok);
   }
 
   PuzzleItem? next() {
@@ -127,8 +134,9 @@ class PuzzleSession {
   (PuzzleItem, String)? _next() {
     (PuzzleItem, String)? as(PuzzleItem? p, String kind) => p == null ? null : (p, kind);
     if (daily) return seen.isEmpty ? as(dailyPuzzle(), '') : null;
+    if (cap != null && answered >= cap!) return null;
     if (mode == TrainingMode.retry) return as(retry.where((p) => !seen.contains(p.id)).firstOrNull, '');
-    if ((mode == TrainingMode.personal || ownTag != null) && answered >= 10) return null;
+    if (cap == null && (mode == TrainingMode.personal || ownTag != null) && answered >= 10) return null;
     final s = Store.instance;
     final all = AssetsDb.instance.puzzles;
     if (ownTag != null) {

@@ -136,6 +136,9 @@ class Store extends ChangeNotifier {
   Map<String, PuzzleRepeat> puzzleRepeats = {};
   /// Датированные ответы на задачи (с 1.8.0): {d, id, ok, f — первая попытка, r — повторение, h — с подсказкой}.
   List<Map<String, dynamic>> puzzleEvents = [];
+  /// Ежедневный план (JSON DailyPlan) и день, когда он выполнен: напоминание в этот день молчит.
+  Map<String, dynamic>? plan;
+  String? planDoneDay;
   int sprintBest = 0;
   int streakBest = 0;
 
@@ -213,6 +216,8 @@ class Store extends ChangeNotifier {
     dailyPinDay = j['dailyPinDay'] as String?;
     sprintBest = j['sprintBest'] as int? ?? 0;
     puzzleEvents = [for (final e in (j['puzzleEvents'] as List? ?? [])) Map<String, dynamic>.from(e as Map)];
+    plan = j['plan'] is Map ? Map<String, dynamic>.from(j['plan'] as Map) : null;
+    planDoneDay = j['planDoneDay'] as String?;
     streakBest = j['streakBest'] as int? ?? 0;
     puzzleRepeats = {
       for (final e in (j['puzzleRepeats'] as Map? ?? {}).entries)
@@ -253,6 +258,8 @@ class Store extends ChangeNotifier {
         'dailyPinDay': dailyPinDay,
         'sprintBest': sprintBest,
         'puzzleEvents': puzzleEvents,
+        'plan': plan,
+        'planDoneDay': planDoneDay,
         'streakBest': streakBest,
         'puzzleRepeats': {
           for (final e in puzzleRepeats.entries) e.key: {'stage': e.value.stage, 'due': e.value.due},

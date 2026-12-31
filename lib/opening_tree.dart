@@ -34,13 +34,17 @@ Map<String, List<TreeMove>> buildTree(List<RepLine> lines, bool white) {
 }
 
 /// Сколько партий игрока за этот цвет прошло через каждую позицию (не больше раза на партию).
+// Ключи позиций партии считаются один раз: ходы партии не меняются (кэш привязан к списку ходов).
+final _keys = Expando<Set<String>>();
+
 Map<String, int> gameFrequency(Iterable<SavedGame> games, bool white, {int plies = 24}) {
   final out = <String, int>{};
   for (final g in games.where((g) => g.userWhite == white && g.startFen == null && g.source != 'local')) {
-    final seen = <String>{};
-    for (final p in replaySans(null, g.sans.take(plies).toList())) {
-      final key = posKey(p);
-      if (seen.add(key)) out[key] = (out[key] ?? 0) + 1;
+    final keys = plies == 24
+        ? _keys[g.sans] ??= {for (final p in replaySans(null, g.sans.take(24).toList())) posKey(p)}
+        : {for (final p in replaySans(null, g.sans.take(plies).toList())) posKey(p)};
+    for (final key in keys) {
+      out[key] = (out[key] ?? 0) + 1;
     }
   }
   return out;
