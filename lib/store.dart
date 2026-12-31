@@ -129,6 +129,8 @@ class Store extends ChangeNotifier {
   Set<String> analyzedImported = {};
 
   Set<String> lessonsRead = {};
+  /// Уроки, все задания которых выполнены на доске (отдельно от «прочитано»).
+  Set<String> lessonsDone = {};
 
   /// Задачи из моих ошибок (строки в формате PuzzleItem.parse), новые первыми.
   List<String> myPuzzles = [];
@@ -196,6 +198,7 @@ class Store extends ChangeNotifier {
     mistakeTags = Map<String, int>.from(j['mistakeTags'] as Map? ?? {});
     analyzedImported = (j['analyzedImported'] as List? ?? []).cast<String>().toSet();
     lessonsRead = (j['lessonsRead'] as List? ?? []).cast<String>().toSet();
+    lessonsDone = (j['lessonsDone'] as List? ?? []).cast<String>().toSet();
     myPuzzles = (j['myPuzzles'] as List? ?? []).cast<String>();
     openingIssues = [for (final e in (j['openingIssues'] as List? ?? [])) Map<String, dynamic>.from(e as Map)];
   }
@@ -228,6 +231,7 @@ class Store extends ChangeNotifier {
         'mistakeTags': mistakeTags,
         'analyzedImported': analyzedImported.toList(),
         'lessonsRead': lessonsRead.toList(),
+        'lessonsDone': lessonsDone.toList(),
         'myPuzzles': myPuzzles,
         'openingIssues': openingIssues,
       };

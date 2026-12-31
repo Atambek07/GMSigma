@@ -35,6 +35,9 @@ void main() {
     for (final l in lessons) {
       for (final p in l.parts) {
         if (p.fen != null) expect(() => posFromFen(p.fen), returnsNormally, reason: '${l.id}: ${p.fen}');
+        for (final san in p.task) {
+          expect(uciOfSan(posFromFen(p.fen), san), isNotNull, reason: '${l.id}: $san');
+        }
       }
     }
   });
@@ -188,12 +191,14 @@ void main() {
     await s.load();
     s.puzzleRating = 1234;
     s.lessonsRead.add('x-lesson');
+    s.lessonsDone.add('x-done');
     final backup = s.exportBackup();
     s.puzzleRating = 500;
     s.lessonsRead.clear();
     await s.restoreBackup(backup);
     expect(s.puzzleRating, 1234);
     expect(s.lessonsRead, contains('x-lesson'));
+    expect(s.lessonsDone, contains('x-done'));
     expect(() => s.restoreBackup('{"foo": 1}'), throwsFormatException);
     expect(s.puzzleRating, 1234);
   });

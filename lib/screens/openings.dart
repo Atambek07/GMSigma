@@ -7,9 +7,12 @@ import '../board.dart';
 import '../chess.dart';
 import '../data/assets_db.dart';
 import '../data/repertoire.dart';
+import '../import.dart' show posKey;
 import '../logic.dart';
+import '../opening_tree.dart';
 import '../store.dart';
 import '../ui.dart';
+import 'opening_tree.dart';
 
 /// Список дебютов и вариантов.
 class OpeningsScreen extends StatefulWidget {
@@ -31,9 +34,17 @@ class _OpeningsScreenState extends State<OpeningsScreen> {
       if (filter.startsWith('1.') && (!l.white || l.moves.isEmpty || l.moves.first.san != filter.substring(2))) continue;
       groups.putIfAbsent('${l.opening} · ${l.white ? 'белыми' : 'чёрными'}', () => []).add(l);
     }
+    // Сначала варианты, которые чаще встречаются в своих партиях и где больше ошибок.
+    final freqW = gameFrequency(store.imported.followedBy(store.games), true);
+    final freqB = gameFrequency(store.imported.followedBy(store.games), false);
+    for (final lines in groups.values) {
+      lines.sort((a, b) => _priority(b, b.white ? freqW : freqB).compareTo(_priority(a, a.white ? freqW : freqB)));
+    }
     final due = store.dueCards().length;
     return Scaffold(
       appBar: AppBar(title: const Text('Дебюты'), actions: [
+        IconButton(tooltip: 'Дерево дебютов', icon: const Icon(Icons.account_tree_outlined),
+          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => OpeningTreeScreen(white: filter != 'Чёрные')))),
         IconButton(tooltip: 'Добавить дебют', icon: const Icon(Icons.add_rounded),
           onPressed: () async {
             final count = store.customLines.length;
@@ -64,7 +75,10 @@ class _OpeningsScreenState extends State<OpeningsScreen> {
                 leading: Icon(store.linePracticed.containsKey(l.id) ? Icons.check_circle : Icons.play_circle_outline,
                     color: store.linePracticed.containsKey(l.id) ? Palette.good : Palette.dim),
                 title: Text(l.name),
-                subtitle: Text(_status(l)),
+                subtitle: Text([
+                  _status(l),
+                  if (_played(l, l.white ? freqW : freqB) > 0) 'в ваших партиях · ${_played(l, l.white ? freqW : freqB)}',
+                ].join(' · ')),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => LineTrainerScreen(line: l))).then((_) => setState(() {})),
                 onLongPress: l.custom ? () => _delete(l) : null,
@@ -74,6 +88,15 @@ class _OpeningsScreenState extends State<OpeningsScreen> {
       ),
     );
   }
+
+  /// Сколько своих партий дошло до позиции после первых шести полуходов варианта.
+  int _played(RepLine l, Map<String, int> freq) {
+    final sans = [for (final m in l.moves.take(6)) m.san];
+    final positions = replaySans(null, sans);
+    return positions.length == sans.length + 1 ? freq[posKey(positions.last)] ?? 0 : 0;
+  }
+
+  int _priority(RepLine l, Map<String, int> freq) => _played(l, freq) + 2 * (Store.instance.lineErrors[l.id] ?? 0);
 
   String _status(RepLine l) {
     final s = Store.instance;

@@ -205,4 +205,30 @@ void main() {
     expect(find.textContaining('d5'), findsWidgets);
     expect(t.takeException(), isNull);
   });
+
+  testWidgets('Урок: задание на доске, ошибка, подсказка и отметка «выполнено»', (t) async {
+    final lesson = lessons.firstWhere((l) => l.id == 'eg-kp');
+    Store.instance.lessonsDone.remove(lesson.id);
+    await open(t, LessonScreen(lesson: lesson));
+    Future<void> move(int f1, int r1, int f2, int r2) async {
+      await t.ensureVisible(find.byType(ChessBoard).first);
+      await t.pumpAndSettle();
+      final rect = t.getRect(find.byType(ChessBoard).first);
+      final sq = rect.width / 8;
+      Offset at(int file, int rank) => rect.topLeft + Offset((file + 0.5) * sq, (7 - rank + 0.5) * sq);
+      await t.tapAt(at(f1, r1));
+      await t.pump();
+      await t.tapAt(at(f2, r2));
+      await t.pump();
+    }
+    await move(4, 5, 3, 4); // Кd5 — не то
+    expect(find.textContaining('не то'), findsOneWidget);
+    await t.tap(find.text('Подсказка').first);
+    await t.pump();
+    await move(4, 5, 3, 5); // Кd6
+    expect(find.textContaining('Верно'), findsOneWidget);
+    expect(find.text('Разыграть дальше'), findsOneWidget);
+    expect(Store.instance.lessonsDone, isNot(contains(lesson.id))); // второе задание урока ещё не решено
+    expect(t.takeException(), isNull);
+  });
 }
