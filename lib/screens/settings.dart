@@ -94,7 +94,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Настройки')),
-      body: ListView(children: [
+      body: PageList(children: [
         const SectionLabel('ЦВЕТ ДОСКИ'),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),

@@ -30,11 +30,18 @@ class LessonsScreen extends StatelessWidget {
     final read = Store.instance.lessonsRead;
     return Scaffold(
       appBar: AppBar(title: const Text('Уроки')),
-      body: ListView(padding: const EdgeInsets.only(bottom: 24), children: [
+      body: PageList(padding: const EdgeInsets.only(bottom: 24), children: [
+        Padding(padding: const EdgeInsets.all(16), child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Пройдено уроков · ${read.length} из ${lessons.length}'),
+            const SizedBox(height: 10),
+            LinearProgressIndicator(value: read.length / lessons.length, minHeight: 7, borderRadius: BorderRadius.circular(4)),
+          ])),
         for (final cat in lessonCategories) ...[
           SectionLabel(cat.toUpperCase()),
           for (final l in lessons.where((l) => l.category == cat))
             ListTile(
+              leading: CircleAvatar(backgroundColor: Palette.surface2, child: Text('${lessons.indexOf(l) + 1}')),
               title: Text(l.title),
               trailing: read.contains(l.id) ? const Icon(Icons.check, color: Palette.good) : const Icon(Icons.chevron_right),
               onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => LessonScreen(lesson: l))),
@@ -68,7 +75,7 @@ class _LessonScreenState extends State<LessonScreen> {
     final l = widget.lesson;
     return Scaffold(
       appBar: AppBar(title: Text(l.title)),
-      body: ListView(padding: const EdgeInsets.only(bottom: 32), children: [
+      body: PageList(padding: const EdgeInsets.only(bottom: 32), children: [
         for (final p in l.parts) ...[
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),

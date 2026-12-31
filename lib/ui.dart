@@ -294,3 +294,17 @@ class BoardLayout extends StatelessWidget {
     ]);
   }));
 }
+
+/// Читаемая ширина на планшете, поля для выреза и системной навигации.
+class PageList extends StatelessWidget {
+  final List<Widget> children;
+  final EdgeInsets padding;
+  const PageList({super.key, required this.children, this.padding = const EdgeInsets.only(bottom: 24)});
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    child: Align(alignment: Alignment.topCenter,
+      child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 720),
+        child: ListView(padding: padding, children: children))),
+  );
+}

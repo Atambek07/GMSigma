@@ -31,7 +31,7 @@ class ProgressScreen extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Мой прогресс')),
-      body: ListView(padding: const EdgeInsets.only(bottom: 24), children: [
+      body: PageList(padding: const EdgeInsets.only(bottom: 24), children: [
         Padding(
           padding: const EdgeInsets.all(16),
           child: Row(children: [
