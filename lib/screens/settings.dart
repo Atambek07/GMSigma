@@ -131,7 +131,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             for (final (i, label) in const [(0, 'Фигуры: рисунки'), (1, 'Фигуры: символы')])
               ChoiceChip(
                 showCheckmark: false,
-                avatar: SizedBox.square(dimension: 22, child: PieceView(Piece(color: Side.white, role: Role.knight), key: ValueKey(i))),
+                avatar: SizedBox.square(dimension: 22, child: PieceView(Piece(color: Side.white, role: Role.knight), set: i)),
                 label: Text(label),
                 selected: Store.instance.pieceSet == i,
                 onSelected: (_) {

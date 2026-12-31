@@ -251,13 +251,16 @@ const _glyphs = {
 /// Фигура выбранного набора: рисунок из assets или символ шрифта (без дополнительных файлов).
 class PieceView extends StatelessWidget {
   final Piece piece;
-  const PieceView(this.piece, {super.key});
+  final int? set; // null — набор из настроек
+  const PieceView(this.piece, {super.key, this.set});
 
   @override
   Widget build(BuildContext context) {
-    if (Store.instance.pieceSet != 1) return Image.asset(pieceAsset(piece), gaplessPlayback: true);
+    if ((set ?? Store.instance.pieceSet) != 1) return Image.asset(pieceAsset(piece), gaplessPlayback: true);
     final white = piece.color == Side.white;
     final edge = white ? Colors.black : Colors.white70;
+    // Символ пешки Android показывает цветным эмодзи даже с U+FE0E, поэтому пешку рисуем сами.
+    if (piece.role == Role.pawn) return CustomPaint(painter: _PawnPainter(white ? Colors.white : Colors.black, edge));
     return FittedBox(
       child: Text(
         // U+FE0E просит текстовое начертание, иначе пешка может стать эмодзи.
@@ -270,6 +273,36 @@ class PieceView extends StatelessWidget {
       ),
     );
   }
+}
+
+class _PawnPainter extends CustomPainter {
+  final Color fill, edge;
+  _PawnPainter(this.fill, this.edge);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    final path = Path()
+      ..addOval(Rect.fromCircle(center: Offset(w * .5, h * .33), radius: w * .13))
+      ..addPath(
+        Path()
+          ..moveTo(w * .4, h * .44)
+          ..lineTo(w * .6, h * .44)
+          ..lineTo(w * .68, h * .72)
+          ..lineTo(w * .32, h * .72)
+          ..close(),
+        Offset.zero,
+      )
+      ..addRRect(RRect.fromLTRBR(w * .24, h * .72, w * .76, h * .82, Radius.circular(w * .04)));
+    canvas.drawPath(path, Paint()..color = fill);
+    canvas.drawPath(path, Paint()
+      ..color = edge
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w * .035);
+  }
+
+  @override
+  bool shouldRepaint(_PawnPainter old) => old.fill != fill || old.edge != edge;
 }
 
 class _BoardPainter extends CustomPainter {
