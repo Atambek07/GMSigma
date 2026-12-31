@@ -135,6 +135,12 @@ class _HomeScreenState extends State<HomeScreen> {
           () => _go(const ReviewSessionScreen()),
         ),
         _link(
+          Icons.fitness_center,
+          'Тренировка для вас · 10 задач',
+          store.duePuzzles > 0 ? 'Повторить сегодня · ${store.duePuzzles}' : 'По рейтингу ${store.puzzleRating} и вашим ошибкам',
+          () => _go(PuzzleScreen(session: PuzzleSession(null, mode: TrainingMode.personal))),
+        ),
+        _link(
           Icons.center_focus_strong,
           'Мои ошибки',
           mistakes > 0 ? 'Осталось решить · $mistakes' : 'Позиции из разобранных партий',

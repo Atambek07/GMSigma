@@ -56,6 +56,8 @@ class ProgressScreen extends StatelessWidget {
         const SectionLabel('СТАТИСТИКА'),
         _stat('Партий с компьютером', '${botGames.length} (+$wins =$draws −${botGames.length - wins - draws})'),
         _stat('Решено задач', '${s.solvedPuzzles.length}'),
+        _stat('Задач в повторении', '${s.puzzleRepeats.length} (на сегодня ${s.duePuzzles})'),
+        _stat('Рекорды', 'спринт ${s.sprintBest} · серия ${s.streakBest}'),
         _stat('Позиций в повторении', '${s.cards.length} (выучено $learned)'),
         _stat('Уроков прочитано', '${s.lessonsRead.length}'),
         _stat('Загружено моих партий', '${s.imported.length}'),
