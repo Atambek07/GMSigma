@@ -260,7 +260,7 @@ class _PuzzleScreenState extends State<PuzzleScreen> {
     });
   }
 
-  void _record(bool ok) {
+  void _record(bool ok, {bool hint = false}) {
     if (recorded || p == null) return;
     recorded = true;
     final s = Store.instance;
@@ -279,7 +279,7 @@ class _PuzzleScreenState extends State<PuzzleScreen> {
       if (ok) s.dailySolvedDay = today;
     }
     final old = s.puzzleRating;
-    s.recordPuzzle(p!, ok, rated: session.rated);
+    s.recordPuzzle(p!, ok, rated: session.rated, hint: hint);
     delta = s.puzzleRating - old;
     session.ratingDelta += delta;
     if (session.mode == TrainingMode.streak && session.solved > s.streakBest) s.streakBest = session.solved;
@@ -368,7 +368,7 @@ class _PuzzleScreenState extends State<PuzzleScreen> {
   }
 
   void _showSolution() {
-    _record(false);
+    _record(false, hint: true);
     final m = parseUci(p!.moves[step])!;
     setState(() {
       failed = true;

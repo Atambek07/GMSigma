@@ -119,6 +119,8 @@ class Store extends ChangeNotifier {
   String? dailyId;
   String? dailyPinDay;
   Map<String, PuzzleRepeat> puzzleRepeats = {};
+  /// Датированные ответы на задачи (с 1.8.0): {d, id, ok, f — первая попытка, r — повторение, h — с подсказкой}.
+  List<Map<String, dynamic>> puzzleEvents = [];
   int sprintBest = 0;
   int streakBest = 0;
 
@@ -190,6 +192,7 @@ class Store extends ChangeNotifier {
     dailyId = j['dailyId'] as String?;
     dailyPinDay = j['dailyPinDay'] as String?;
     sprintBest = j['sprintBest'] as int? ?? 0;
+    puzzleEvents = [for (final e in (j['puzzleEvents'] as List? ?? [])) Map<String, dynamic>.from(e as Map)];
     streakBest = j['streakBest'] as int? ?? 0;
     puzzleRepeats = {
       for (final e in (j['puzzleRepeats'] as Map? ?? {}).entries)
@@ -224,6 +227,7 @@ class Store extends ChangeNotifier {
         'dailyId': dailyId,
         'dailyPinDay': dailyPinDay,
         'sprintBest': sprintBest,
+        'puzzleEvents': puzzleEvents,
         'streakBest': streakBest,
         'puzzleRepeats': {
           for (final e in puzzleRepeats.entries) e.key: {'stage': e.value.stage, 'due': e.value.due},
@@ -310,9 +314,10 @@ class Store extends ChangeNotifier {
 
   int get duePuzzles => puzzleRepeats.values.where((r) => r.ready(DateTime.now())).length;
 
-  void recordPuzzle(PuzzleItem p, bool solved, {bool rated = true, DateTime? today}) {
+  void recordPuzzle(PuzzleItem p, bool solved, {bool rated = true, bool hint = false, DateTime? today}) {
+    final now = today ?? DateTime.now();
     final previous = puzzleRepeats[p.id];
-    final next = PuzzleRepeat.answer(previous, solved, today ?? DateTime.now());
+    final next = PuzzleRepeat.answer(previous, solved, now);
     if (next == null) {
       puzzleRepeats.remove(p.id);
     } else {
@@ -320,6 +325,8 @@ class Store extends ChangeNotifier {
     }
     markActive();
     final first = previous == null && !solvedPuzzles.contains(p.id);
+    puzzleEvents.add({'d': dayKey(now), 'id': p.id, 'ok': solved, 'f': first, 'r': previous != null, 'h': hint});
+    if (puzzleEvents.length > 5000) puzzleEvents.removeRange(0, puzzleEvents.length - 5000);
     if (solved) solvedPuzzles.add(p.id);
     if (!first || p.rating <= 0) return;
     for (final t in p.themes) {
