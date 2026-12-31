@@ -36,6 +36,9 @@ class MainActivity : FlutterActivity() {
                     }
                 }
                 "getReminder" -> result.success(Reminder.get(this))
+                "notificationsAllowed" -> result.success(
+                    (getSystemService(NOTIFICATION_SERVICE) as android.app.NotificationManager).areNotificationsEnabled(),
+                )
                 "setReminder" -> {
                     val minutes = call.argument<Int>("minutes")
                     if (minutes != null && Build.VERSION.SDK_INT >= 33 &&

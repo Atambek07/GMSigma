@@ -57,6 +57,7 @@ object Reminder {
         var due = 0
         var dailySolved = false
         var activeToday = false
+        var planDone = false
         try {
             val f = File(ctx.filesDir, "state.json")
             if (f.exists()) {
@@ -66,13 +67,15 @@ object Reminder {
                     if (cards.getJSONObject(i).optString("due", "9999") <= today) due++
                 }
                 dailySolved = j.optString("dailySolvedDay") == today
+                planDone = j.optString("planDoneDay") == today
                 val days = j.optJSONArray("activeDays")
                 if (days != null) for (i in 0 until days.length()) if (days.optString(i) == today) activeToday = true
             }
         } catch (e: Exception) {
             // Повреждённый файл — просто общее напоминание.
         }
-        if (dailySolved && due == 0 && activeToday) return null
+        // План дня выполнен — не беспокоим, даже если остались необязательные повторения.
+        if (planDone || (dailySolved && due == 0 && activeToday)) return null
         val parts = mutableListOf<String>()
         if (!dailySolved) parts.add("задача дня ждёт")
         if (due > 0) parts.add("к повторению: $due")
@@ -108,6 +111,11 @@ object Reminder {
 
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
-        if (intent.action == Intent.ACTION_BOOT_COMPLETED) Reminder.schedule(ctx) else Reminder.notify(ctx)
+        when (intent.action) {
+            // После перезагрузки, обновления, смены времени или часового пояса пересчитываем будильник по местному времени.
+            Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED,
+            Intent.ACTION_TIMEZONE_CHANGED, Intent.ACTION_TIME_CHANGED -> Reminder.schedule(ctx)
+            else -> Reminder.notify(ctx)
+        }
     }
 }
