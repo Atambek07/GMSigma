@@ -23,6 +23,8 @@ class SavedGame {
   final String white;
   final String black;
   final String? url;
+  /// Рейтинг игрока на сайте в этой партии (только загруженные, если сервис его отдал).
+  int? userRating;
   /// Кэш разбора: для каждого полухода {e: оценка за белых после хода, b: лучший ход UCI до хода, c: класс}.
   List<Map<String, dynamic>>? review;
 
@@ -39,6 +41,7 @@ class SavedGame {
     this.black = '',
     this.url,
     this.review,
+    this.userRating,
   });
 
   double? get userScore => switch (result) {
@@ -52,6 +55,7 @@ class SavedGame {
         'id': id, 'date': date.toIso8601String(), 'sans': sans, 'startFen': startFen,
         'userWhite': userWhite, 'level': level, 'result': result, 'source': source,
         'white': white, 'black': black, 'url': url, 'review': review,
+        if (userRating != null) 'rating': userRating,
       };
 
   static SavedGame fromJson(Map<String, dynamic> j) => SavedGame(
@@ -67,6 +71,7 @@ class SavedGame {
         black: j['black'] as String? ?? '',
         url: j['url'] as String?,
         review: (j['review'] as List?)?.map((e) => Map<String, dynamic>.from(e as Map)).toList(),
+        userRating: j['rating'] as int?,
       );
 }
 

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gmsigma/analysis.dart';
+import 'package:gmsigma/import.dart' show mergeImported;
 import 'package:gmsigma/logic.dart';
 import 'package:gmsigma/stats.dart';
 import 'package:gmsigma/store.dart';
@@ -67,5 +68,13 @@ void main() {
     g.missedMates.add(ref);
     final recs = recommendations(s, g, PuzzleStats(), dueCards: 4);
     expect(recs.map((r) => r.action), [RecAction.ownHanging, RecAction.ownMate, RecAction.openings]);
+  });
+
+  test('Повторный импорт не дублирует партию и дополняет рейтинг сайта', () {
+    expect(mergeImported(s, [game('i', now, '1-0')]), 1);
+    expect(mergeImported(s, [game('i', now, '1-0')..userRating = 1046]), 0);
+    expect(s.imported.single.userRating, 1046);
+    expect(SavedGame.fromJson(s.imported.single.toJson()).userRating, 1046);
+    expect(SavedGame.fromJson(game('old', now, '1-0').toJson()).userRating, isNull);
   });
 }
