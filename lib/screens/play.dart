@@ -392,11 +392,11 @@ class _GameScreenState extends State<GameScreen> {
     } finally {
       if (mounted) setState(() => checkingMove = false);
     }
-    if (!mounted || r == null || r.cls.index < MoveClass.mistake.index) return mounted;
+    if (!mounted || r == null || !r.cls.trainable) return mounted;
     final go = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: Text('${r!.cls == MoveClass.blunder ? 'Зевок' : 'Ошибка'}? ${ruSan(san)}'),
+        title: Text('${moveClassRu[r!.cls]}? ${ruSan(san)}'),
         content: Text(r.text.isEmpty ? 'Движок считает этот ход ошибкой.' : r.text),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Подумать ещё')),

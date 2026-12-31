@@ -122,7 +122,7 @@ void main() {
     expect(db.isBook(['d4', 'd5', 'Bh6'], 3), isFalse);
     final before = Chess.initial, after = before.play(before.parseSan('d4')!);
     expect(reviewPly(before, after, 'd4', const PosEval(80, null, ['e2e4']), const PosEval(-10, null, []), 0, book: true).cls,
-        MoveClass.good);
+        MoveClass.book);
     final puzzles = File('assets/data/puzzles.csv').readAsLinesSync().map(PuzzleItem.parse).whereType<PuzzleItem>().toList();
     expect(puzzles.length, greaterThan(3000));
     for (final p in puzzles.take(200)) {
@@ -143,6 +143,13 @@ void main() {
     final r = await Stockfish.instance.search(Chess.initial.fen, const SearchLimits(depth: 8));
     expect(r.bestMove, isNotNull);
     expect(Chess.initial.isLegal(parseUci(r.bestMove!)!), isTrue);
+    final evaluate = stockfishEvaluator(depth: 8, multiPv: 2);
+    expect((await evaluate(Chess.initial)).second, isNotNull);
+    const sans = ['f3', 'e5', 'g4', 'Qh4#'];
+    final review = await analyseGame(replaySans(null, sans), sans, evaluate);
+    expect(review.last.evalWhite, -10000);
+    expect(review.last.accuracy, 100);
+    expect(review[2].cls, MoveClass.blunder);
     // Мат в 1: Фxf7#.
     final mate = await Stockfish.instance
         .search('r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4', const SearchLimits(depth: 6));

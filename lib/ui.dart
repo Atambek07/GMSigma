@@ -113,34 +113,69 @@ class MoveStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Widget item(int i) {
+      final ply = startPly + i;
+      final num = ply.isEven ? '${ply ~/ 2 + 1}. ' : (i == 0 ? '${ply ~/ 2 + 1}... ' : '');
+      return InkWell(
+        onTap: onTap == null ? null : () => onTap!(i),
+        child: Container(
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          decoration: BoxDecoration(
+            color: i == current ? Palette.accent.withValues(alpha: 0.35) : null,
+            borderRadius: BorderRadius.circular(3),
+          ),
+          child: Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(
+                  text: num,
+                  style: const TextStyle(color: Palette.dim),
+                ),
+                TextSpan(
+                  text: labels[i],
+                  style: TextStyle(color: colors?[i] ?? Palette.textStrong, fontWeight: FontWeight.w500),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    if (onTap != null) {
+      return SizedBox(
+        height: 40,
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              for (var i = 0; i < labels.length; i++)
+                if (i == (current < 0 ? 0 : current))
+                  Builder(
+                    builder: (context) {
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        if (!context.mounted) return;
+                        Scrollable.of(context).position.ensureVisible(context.findRenderObject()!, alignment: 0.5);
+                      });
+                      return item(i);
+                    },
+                  )
+                else
+                  item(i),
+            ],
+          ),
+        ),
+      );
+    }
     return SizedBox(
       height: 40,
       child: ListView.builder(
         scrollDirection: Axis.horizontal,
-        // reverse: лента сразу показывает последние ходы без своего ScrollController.
         reverse: true,
         padding: const EdgeInsets.symmetric(horizontal: 8),
         itemCount: labels.length,
-        itemBuilder: (context, j) {
-          final i = labels.length - 1 - j;
-          final ply = startPly + i;
-          final num = ply.isEven ? '${ply ~/ 2 + 1}. ' : (i == 0 ? '${ply ~/ 2 + 1}... ' : '');
-          return InkWell(
-            onTap: onTap == null ? null : () => onTap!(i),
-            child: Container(
-              alignment: Alignment.center,
-              padding: const EdgeInsets.symmetric(horizontal: 6),
-              decoration: BoxDecoration(
-                color: i == current ? Palette.accent.withValues(alpha: 0.35) : null,
-                borderRadius: BorderRadius.circular(3),
-              ),
-              child: Text.rich(TextSpan(children: [
-                TextSpan(text: num, style: const TextStyle(color: Palette.dim)),
-                TextSpan(text: labels[i], style: TextStyle(color: colors?[i] ?? Palette.textStrong, fontWeight: FontWeight.w500)),
-              ])),
-            ),
-          );
-        },
+        itemBuilder: (context, j) => item(labels.length - 1 - j),
       ),
     );
   }
