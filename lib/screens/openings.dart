@@ -242,7 +242,8 @@ class _LineTrainerScreenState extends State<LineTrainerScreen> {
       last = positions[positions.length - 2].parseSan(line.moves[idx - 1].san) as NormalMove?;
     }
     return Scaffold(
-      appBar: AppBar(title: Text(line.name, overflow: TextOverflow.ellipsis)),
+      appBar: AppBar(titleSpacing: 0, title: Tooltip(message: line.name, child: Text(line.name,
+          maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 17, height: 1.15)))),
       body: BoardLayout(
         board: ChessBoard(
           position: pos,
@@ -267,7 +268,7 @@ class _LineTrainerScreenState extends State<LineTrainerScreen> {
             }),
           ),
         ),
-        MoveStrip(labels: [for (final m in line.moves.take(idx)) ruSan(m.san)], current: idx - 1),
+        if (idx > 0) MoveStrip(labels: [for (final m in line.moves.take(idx)) ruSan(m.san)], current: idx - 1),
         InfoBox(message, color: msgColor),
         MastersPanel(sans: [for (final m in line.moves.take(idx)) m.san]),
         if (done)

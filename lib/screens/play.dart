@@ -91,7 +91,7 @@ class _PlaySetupScreenState extends State<PlaySetupScreen> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
             child: Card(child: ListTile(
-              leading: Image.asset('assets/pieces/bN.png', width: 44),
+              leading: CircleAvatar(backgroundColor: Palette.accent, child: Image.asset('assets/pieces/bN.png', width: 34)),
               title: Text('Уровень $level · ≈${lv.approxElo} Эло'),
               subtitle: Text(lv.easy ? 'Подсказки и отмена хода' : 'Без подсказок и отмены'),
             )),
@@ -173,11 +173,11 @@ class GameTile extends StatelessWidget {
       _ => ('Не закончена', Palette.dim),
     };
     final who = game.source == 'bot'
-        ? 'Компьютер, уровень ${game.level} · ${game.userWhite ? 'белыми' : 'чёрными'}'
+        ? 'Уровень ${game.level} · ${game.userWhite ? 'белыми' : 'чёрными'}'
         : '${game.white} — ${game.black}';
     final d = game.date;
     return ListTile(
-      title: Text(who, maxLines: 1, overflow: TextOverflow.ellipsis),
+      title: Text(who, maxLines: 2, overflow: TextOverflow.ellipsis),
       subtitle: Text('${d.day.toString().padLeft(2, '0')}.${d.month.toString().padLeft(2, '0')}.${d.year} · ${(game.sans.length + 1) ~/ 2} ход.'
           '${game.review != null ? ' · разобрана' : ''}'),
       trailing: game.source == 'bot' && game.result == '*'
@@ -566,7 +566,9 @@ class _GameScreenState extends State<GameScreen> {
     final last = ucis.isEmpty ? null : parseUci(ucis.last);
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.title ?? 'Уровень ${widget.level} · ${widget.userWhite ? 'белые' : 'чёрные'}'),
+        titleSpacing: 0,
+        title: Text(widget.title ?? 'Уровень ${widget.level} · ${widget.userWhite ? 'белые' : 'чёрные'}',
+          maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 17, height: 1.15)),
         actions: [
           IconButton(
             tooltip: 'Проверка перед ходом',
@@ -592,7 +594,9 @@ class _GameScreenState extends State<GameScreen> {
           ),
         children: [
           if (widget.hintText != null) InfoBox(widget.hintText!),
-          MoveStrip(labels: sans.map(ruSan).toList(), current: sans.length - 1, startPly: positions.first.ply),
+          if (sans.isNotEmpty) MoveStrip(labels: sans.map(ruSan).toList(), current: sans.length - 1, startPly: positions.first.ply),
+          if (!over && !checkingMove && !thinking && safetyText == null && engineError == null)
+            const InfoBox('Ваш ход'),
           if (engineError != null) InfoBox(engineError!, color: Palette.bad),
           if (over)
             InfoBox(_resultText(), color: Palette.accent)
