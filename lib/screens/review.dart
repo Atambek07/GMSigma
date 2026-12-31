@@ -13,6 +13,7 @@ import '../ui.dart';
 import '../opening_tree.dart';
 import 'analysis_board.dart';
 import 'opening_tree.dart';
+import 'play.dart';
 
 Color _color(MoveClass c) => switch (c) {
   MoveClass.brilliant => const Color(0xFF36DFCC),
@@ -309,6 +310,24 @@ class _ReviewScreenState extends State<ReviewScreen> {
             onPressed: () => _retry(cur, ply - 1),
             icon: const Icon(Icons.replay),
             label: const Text('Переиграть ход'),
+          ),
+        if (ply > 0 && ply < positions.length && !positions[ply - 1].isGameOver)
+          TextButton.icon(
+            // Разыгрываем позицию до хода: можно сыграть иначе, чем в партии.
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => GameScreen(
+                  level: levelForRating(Store.instance.gameRating),
+                  userWhite: widget.game.userWhite,
+                  checkMode: true,
+                  startFen: positions[ply - 1].fen,
+                  title: 'Розыгрыш с ${(ply - 1) ~/ 2 + 1}-го хода',
+                ),
+              ),
+            ),
+            icon: const Icon(Icons.sports_esports_outlined),
+            label: const Text('Разыграть с этого хода'),
           ),
         if (r != null) _summary(r),
         ?_deviation(),
