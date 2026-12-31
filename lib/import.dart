@@ -52,6 +52,7 @@ class GameImporter {
         final players = j['players'] as Map<String, dynamic>? ?? {};
         String name(String side) => ((players[side] as Map?)?['user'] as Map?)?['name'] as String? ?? '?';
         final white = name('white'), black = name('black');
+        final userWhite = white.toLowerCase() == nick.toLowerCase();
         final winner = j['winner'] as String?;
         final status = j['status'] as String? ?? '';
         final result = winner == 'white'
@@ -65,9 +66,10 @@ class GameImporter {
           id: 'lichess:${j['id']}',
           date: DateTime.fromMillisecondsSinceEpoch(j['createdAt'] as int? ?? 0),
           sans: moves,
-          userWhite: white.toLowerCase() == nick.toLowerCase(),
+          userWhite: userWhite,
           result: result,
           source: 'lichess',
+          userRating: (players[userWhite ? 'white' : 'black'] as Map?)?['rating'] as int?,
           white: white,
           black: black,
           url: 'https://lichess.org/${j['id']}',
@@ -98,13 +100,15 @@ class GameImporter {
         if (sans.length < 4) continue;
         final white = (g['white'] as Map?)?['username'] as String? ?? parsed.headers['White'] ?? '?';
         final black = (g['black'] as Map?)?['username'] as String? ?? parsed.headers['Black'] ?? '?';
+        final userWhite = white.toLowerCase() == nick.toLowerCase();
         out.add(SavedGame(
           id: 'chesscom:${g['url'] ?? g['uuid']}',
           date: DateTime.fromMillisecondsSinceEpoch(((g['end_time'] as int?) ?? 0) * 1000),
           sans: sans,
-          userWhite: white.toLowerCase() == nick.toLowerCase(),
+          userWhite: userWhite,
           result: parsed.headers['Result'] ?? '*',
           source: 'chesscom',
+          userRating: (g[userWhite ? 'white' : 'black'] as Map?)?['rating'] as int?,
           white: white,
           black: black,
           url: g['url'] as String?,
@@ -119,10 +123,14 @@ class GameImporter {
 
 /// Добавляет новые партии в хранилище, возвращает число новых.
 int mergeImported(Store s, List<SavedGame> games) {
-  final known = s.imported.map((g) => g.id).toSet();
+  final known = {for (final g in s.imported) g.id: g};
   var added = 0;
   for (final g in games) {
-    if (known.add(g.id)) {
+    final old = known[g.id];
+    if (old != null) {
+      old.userRating ??= g.userRating; // повторный импорт дополняет рейтинг, но не дублирует партию
+    } else {
+      known[g.id] = g;
       s.imported.add(g);
       added++;
     }

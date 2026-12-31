@@ -1,7 +1,7 @@
 name: gmsigma
 description: "Личное шахматное приложение: игра со Stockfish, дебюты, задачи, разбор партий."
 publish_to: 'none'
-version: 1.7.0+8
+version: 1.8.0+9
 
 environment:
   sdk: ^3.14.4

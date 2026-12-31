@@ -75,14 +75,16 @@ class PuzzleSession {
   int own = 0;
   int ratingDelta = 0;
   String reason = '';
-  PuzzleSession(this.theme, {this.mode = TrainingMode.practice, this.retry = const []});
+  /// Сначала свои позиции с этим тегом разбора (например, hanging), затем задачи темы [theme] по рейтингу.
+  final String? ownTag;
+  PuzzleSession(this.theme, {this.mode = TrainingMode.practice, this.retry = const [], this.ownTag});
   PuzzleSession.daily() : this(null, mode: TrainingMode.daily);
 
   bool get daily => mode == TrainingMode.daily;
   bool get competitive => mode == TrainingMode.sprint || mode == TrainingMode.streak;
   bool get rated => mode == TrainingMode.practice || mode == TrainingMode.personal || daily;
   int get answered => solved + missed.length;
-  int? get limit => mode == TrainingMode.personal
+  int? get limit => mode == TrainingMode.personal || ownTag != null
       ? 10
       : mode == TrainingMode.retry
       ? retry.length
@@ -126,9 +128,15 @@ class PuzzleSession {
     (PuzzleItem, String)? as(PuzzleItem? p, String kind) => p == null ? null : (p, kind);
     if (daily) return seen.isEmpty ? as(dailyPuzzle(), '') : null;
     if (mode == TrainingMode.retry) return as(retry.where((p) => !seen.contains(p.id)).firstOrNull, '');
-    if (mode == TrainingMode.personal && answered >= 10) return null;
+    if ((mode == TrainingMode.personal || ownTag != null) && answered >= 10) return null;
     final s = Store.instance;
     final all = AssetsDb.instance.puzzles;
+    if (ownTag != null) {
+      final own = [for (final l in s.myPuzzles) ?PuzzleItem.parse(l)].where(
+        (p) => !seen.contains(p.id) && !s.solvedPuzzles.contains(p.id) && (s.puzzleSource(p.id)?.review?.tags.contains(ownTag) ?? false),
+      );
+      if (own.isNotEmpty) return (own.first, 'own');
+    }
     final personal = mode == TrainingMode.personal;
     final mine = theme == myMistakeTheme;
     final now = clock();
