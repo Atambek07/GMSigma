@@ -53,27 +53,21 @@ class _DailyPlanScreenState extends State<DailyPlanScreen> {
     final s = Store.instance;
     if (b.kind == BlockKind.openings) {
       final before = s.dueCards().length;
+      final cards = s.dueCards().take(b.count - b.done).toList();
       await Navigator.push(
         context,
-        MaterialPageRoute(
-          builder: (_) => ReviewSessionScreen(cards: s.dueCards().take(b.count - b.done).toList(), title: 'План: дебюты'),
-        ),
+        MaterialPageRoute(builder: (_) => ReviewSessionScreen(cards: cards, title: 'План: дебюты')),
       );
       final after = s.dueCards().length;
       b.done = after == 0 ? b.count : math.min(b.count, b.done + before - after);
     } else {
-      await Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => PuzzleScreen(
-            session: sessionFor(b, _fens, (item, ok) {
-              b.done++;
-              if (ok) b.solved++;
-              _persist(); // ответ учтён сразу: закрытие приложения не потеряет прогресс блока
-            }),
-          ),
-        ),
-      );
+      // Сессию создаём один раз: builder маршрута вызывается при каждой перерисовке.
+      final session = sessionFor(b, _fens, (item, ok) {
+        b.done++;
+        if (ok) b.solved++;
+        _persist(); // ответ учтён сразу: закрытие приложения не потеряет прогресс блока
+      });
+      await Navigator.push(context, MaterialPageRoute(builder: (_) => PuzzleScreen(session: session)));
     }
     if (!mounted) return;
     _change(() {});

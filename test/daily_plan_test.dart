@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gmsigma/daily_plan.dart';
 import 'package:gmsigma/data/assets_db.dart';
 import 'package:gmsigma/logic.dart';
+import 'package:gmsigma/main.dart';
 import 'package:gmsigma/screens/home.dart';
 import 'package:gmsigma/store.dart';
 import 'package:material_ui/material_ui.dart';
@@ -91,6 +92,33 @@ void main() {
     await t.pageBack();
     await t.pumpAndSettle();
     expect(find.text('Итоги'), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('Блок плана: ответ учитывается в счётчике задачи и в плане сразу', (t) async {
+    t.view.physicalSize = const Size(1080, 2400);
+    t.view.devicePixelRatio = 2.625;
+    addTearDown(t.view.reset);
+    s.resetState();
+    // Полное приложение: оно перерисовывается на каждое сохранение Store, как на телефоне.
+    await t.pumpWidget(const ChessApp());
+    await t.pump(const Duration(milliseconds: 300));
+    await t.tap(find.text('5 мин'));
+    await t.pump();
+    await t.tap(find.text('Начать'));
+    await t.pump(const Duration(milliseconds: 50));
+    await t.pump(const Duration(seconds: 1));
+    await t.tap(find.textContaining('Начать:'));
+    await t.pump(const Duration(milliseconds: 500));
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+    await t.pump(const Duration(seconds: 1)); // ход соперника в задаче
+    await t.tap(find.text('Решение'));
+    await t.pump();
+    expect(find.textContaining('Ошибок 1'), findsOneWidget);
+    expect(DailyPlan.fromJson(s.plan)!.blocks.first.done, 1);
+    await t.pageBack();
+    await t.pump(const Duration(seconds: 1));
+    expect(find.textContaining('Задачи по рейтингу · 1/5'), findsOneWidget);
     expect(t.takeException(), isNull);
   });
 }

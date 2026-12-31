@@ -532,14 +532,10 @@ class _PuzzleScreenState extends State<PuzzleScreen> {
             if (session.missed.isNotEmpty) ...[
               const SizedBox(height: 16),
               FilledButton(
-                onPressed: () => Navigator.pushReplacement(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => PuzzleScreen(
-                      session: PuzzleSession(null, mode: TrainingMode.retry, retry: session.missed),
-                    ),
-                  ),
-                ),
+                onPressed: () {
+                  final retry = PuzzleSession(null, mode: TrainingMode.retry, retry: session.missed);
+                  Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => PuzzleScreen(session: retry)));
+                },
                 child: Text('Разобрать ошибки · ${session.missed.length}'),
               ),
               const SizedBox(height: 10),
