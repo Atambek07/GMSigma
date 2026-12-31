@@ -23,6 +23,8 @@ class SavedGame {
   final String white;
   final String black;
   final String? url;
+  /// Часы незаконченной партии: {m: минуты, i: добавка, w/b: остаток в мс}. null — без часов.
+  Map<String, int>? clock;
   /// Рейтинг игрока на сайте в этой партии (только загруженные, если сервис его отдал).
   int? userRating;
   /// Кэш разбора: для каждого полухода {e: оценка за белых после хода, b: лучший ход UCI до хода, c: класс}.
@@ -42,6 +44,7 @@ class SavedGame {
     this.url,
     this.review,
     this.userRating,
+    this.clock,
   });
 
   double? get userScore => switch (result) {
@@ -56,6 +59,7 @@ class SavedGame {
         'userWhite': userWhite, 'level': level, 'result': result, 'source': source,
         'white': white, 'black': black, 'url': url, 'review': review,
         if (userRating != null) 'rating': userRating,
+        if (clock != null) 'clock': clock,
       };
 
   static SavedGame fromJson(Map<String, dynamic> j) => SavedGame(
@@ -72,6 +76,7 @@ class SavedGame {
         url: j['url'] as String?,
         review: (j['review'] as List?)?.map((e) => Map<String, dynamic>.from(e as Map)).toList(),
         userRating: j['rating'] as int?,
+        clock: (j['clock'] as Map?)?.map((k, v) => MapEntry(k as String, v as int)),
       );
 }
 
@@ -99,6 +104,11 @@ class Store extends ChangeNotifier {
   String lichessNick = 'Atambek07';
   String chesscomNick = 'Atambek07';
   int boardStyle = 0;
+  bool lightTheme = false;
+  int pieceSet = 0; // 0 — рисунки, 1 — шрифтовые символы
+  bool animations = true;
+  bool moveSound = false;
+  bool haptics = false;
   int gameRating = 900;
   int puzzleRating = 900;
   List<int> gameRatingHistory = [];
@@ -176,6 +186,11 @@ class Store extends ChangeNotifier {
     lichessNick = j['lichessNick'] as String? ?? lichessNick;
     chesscomNick = j['chesscomNick'] as String? ?? chesscomNick;
     boardStyle = j['boardStyle'] as int? ?? 0;
+    lightTheme = j['lightTheme'] as bool? ?? false;
+    pieceSet = j['pieceSet'] as int? ?? 0;
+    animations = j['animations'] as bool? ?? true;
+    moveSound = j['moveSound'] as bool? ?? false;
+    haptics = j['haptics'] as bool? ?? false;
     gameRating = j['gameRating'] as int? ?? gameRating;
     puzzleRating = j['puzzleRating'] as int? ?? puzzleRating;
     gameRatingHistory = (j['gameRatingHistory'] as List? ?? []).cast<int>();
@@ -213,6 +228,11 @@ class Store extends ChangeNotifier {
 
   Map<String, dynamic> _toJson() => {
         'boardStyle': boardStyle,
+        'lightTheme': lightTheme,
+        'pieceSet': pieceSet,
+        'animations': animations,
+        'moveSound': moveSound,
+        'haptics': haptics,
         'lichessNick': lichessNick,
         'chesscomNick': chesscomNick,
         'gameRating': gameRating,
@@ -346,6 +366,10 @@ class Store extends ChangeNotifier {
 
   /// Результат разбора партии: теги ошибок (один раз на партию), задачи из ошибок, кэш.
   void applyReview(SavedGame g, List<Position> positions, List<PlyReview> r) {
+    if (g.source == 'local') {
+      g.review = r.map((e) => e.toJson()).toList();
+      return;
+    }
     final userSide = g.userWhite ? Side.white : Side.black;
     if (g.review == null) {
       for (var i = 0; i < r.length; i++) {

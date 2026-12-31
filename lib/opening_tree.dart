@@ -36,7 +36,7 @@ Map<String, List<TreeMove>> buildTree(List<RepLine> lines, bool white) {
 /// Сколько партий игрока за этот цвет прошло через каждую позицию (не больше раза на партию).
 Map<String, int> gameFrequency(Iterable<SavedGame> games, bool white, {int plies = 24}) {
   final out = <String, int>{};
-  for (final g in games.where((g) => g.userWhite == white && g.startFen == null)) {
+  for (final g in games.where((g) => g.userWhite == white && g.startFen == null && g.source != 'local')) {
     final seen = <String>{};
     for (final p in replaySans(null, g.sans.take(plies).toList())) {
       final key = posKey(p);

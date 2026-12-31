@@ -18,6 +18,7 @@ import 'package:gmsigma/screens/progress.dart';
 import 'package:gmsigma/screens/puzzles.dart';
 import 'package:gmsigma/screens/settings.dart';
 import 'package:gmsigma/store.dart';
+import 'package:gmsigma/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Smoke-тест: каждый экран строится без исключений и переполнений.
@@ -230,5 +231,39 @@ void main() {
     expect(find.text('Разыграть дальше'), findsOneWidget);
     expect(Store.instance.lessonsDone, isNot(contains(lesson.id))); // второе задание урока ещё не решено
     expect(t.takeException(), isNull);
+  });
+
+  testWidgets('Настройки: светлая тема, символы фигур и выключенная анимация переживают перезапуск', (t) async {
+    phone(t);
+    await t.runAsync(() => AssetsDb.instance.load());
+    final s = Store.instance;
+    await t.pumpWidget(const ChessApp());
+    await t.pumpAndSettle();
+    s
+      ..lightTheme = true
+      ..pieceSet = 1
+      ..animations = false
+      ..haptics = true;
+    s.save(); // запись на диск в fake async не ждём: состояние применено синхронно
+    await t.pumpAndSettle();
+    expect(Palette.light, isTrue);
+    expect(find.text('Задача дня'), findsOneWidget);
+    final copy = s.exportBackup();
+    s
+      ..lightTheme = false
+      ..pieceSet = 0;
+    s.restoreBackup(copy);
+    await t.pumpAndSettle();
+    expect([s.lightTheme, s.pieceSet, s.animations, s.haptics], [true, 1, false, true]);
+    await t.tap(find.text('Задачи').last);
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+    s
+      ..lightTheme = false
+      ..pieceSet = 0
+      ..animations = true
+      ..haptics = false;
+    s.save(); // запись на диск в fake async не ждём: состояние применено синхронно
+    await t.pumpAndSettle();
   });
 }

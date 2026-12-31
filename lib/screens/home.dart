@@ -178,8 +178,8 @@ class _HomeScreenState extends State<HomeScreen> {
         actions: [
           TextButton.icon(
             onPressed: () => _go(const ProgressScreen()),
-            icon: const Icon(Icons.local_fire_department_rounded, color: Palette.warn),
-            label: Text('${store.streak} дн.', style: const TextStyle(color: Palette.textStrong)),
+            icon: Icon(Icons.local_fire_department_rounded, color: Palette.warn),
+            label: Text('${store.streak} дн.', style: TextStyle(color: Palette.textStrong)),
           ),
           IconButton(
             tooltip: 'Настройки',
@@ -247,11 +247,11 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
+                        Text(
                           'Задача дня',
                           style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: Palette.textStrong),
                         ),
-                        const SizedBox(height: 6),
+                        SizedBox(height: 6),
                         Text(
                           pos == null
                               ? 'Загрузка…'
@@ -260,20 +260,20 @@ class _HomeScreenState extends State<HomeScreen> {
                               : pos.turn == Side.white
                               ? 'Ход белых'
                               : 'Ход чёрных',
-                          style: const TextStyle(color: Palette.dim),
+                          style: TextStyle(color: Palette.dim),
                         ),
                         if (puzzle != null)
-                          Text('Рейтинг ${puzzle.rating}', style: const TextStyle(color: Palette.dim)),
-                        const SizedBox(height: 14),
+                          Text('Рейтинг ${puzzle.rating}', style: TextStyle(color: Palette.dim)),
+                        SizedBox(height: 14),
                         Row(
                           children: [
                             Flexible(
                               child: Text(
                                 solved ? 'Повторить' : 'Решить',
-                                style: const TextStyle(fontWeight: FontWeight.w700, color: Palette.accent),
+                                style: TextStyle(fontWeight: FontWeight.w700, color: Palette.accent),
                               ),
                             ),
-                            const Icon(Icons.arrow_forward_rounded, color: Palette.accent, size: 20),
+                            Icon(Icons.arrow_forward_rounded, color: Palette.accent, size: 20),
                           ],
                         ),
                       ],
@@ -288,13 +288,13 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _link(IconData icon, String title, String subtitle, VoidCallback tap, [Color color = Palette.accent]) =>
+  Widget _link(IconData icon, String title, String subtitle, VoidCallback tap, [Color? color]) =>
       ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-        leading: Icon(icon, color: color, size: 26),
+        leading: Icon(icon, color: color ?? Palette.accent, size: 26),
         title: Text(title),
         subtitle: Text(subtitle),
-        trailing: const Icon(Icons.chevron_right, color: Palette.dim),
+        trailing: Icon(Icons.chevron_right, color: Palette.dim),
         onTap: tap,
       );
 }

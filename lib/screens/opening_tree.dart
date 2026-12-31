@@ -9,6 +9,7 @@ import '../opening_tree.dart';
 import '../store.dart';
 import '../ui.dart';
 import 'openings.dart';
+import 'play.dart';
 
 /// Дерево репертуара: продолжения из всех вариантов, «зачем», частота в своих партиях и статистика мастеров.
 class OpeningTreeScreen extends StatefulWidget {
@@ -103,7 +104,7 @@ class _OpeningTreeScreenState extends State<OpeningTreeScreen> {
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
             child: Text(
               sans.isEmpty ? 'Начальная позиция' : movesToPgn(sans, russian: true),
-              style: const TextStyle(color: Palette.dim),
+              style: TextStyle(color: Palette.dim),
             ),
           ),
           Row(children: [
@@ -116,6 +117,22 @@ class _OpeningTreeScreenState extends State<OpeningTreeScreen> {
               tooltip: 'Ход назад',
               onPressed: sans.isEmpty ? null : () => setState(() => sans.removeLast()),
               icon: const Icon(Icons.chevron_left),
+            ),
+            IconButton(
+              tooltip: 'Разыграть с компьютером',
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => GameScreen(
+                    level: levelForRating(Store.instance.gameRating),
+                    userWhite: white,
+                    checkMode: true,
+                    startFen: sans.isEmpty ? null : pos.fen,
+                    title: 'Розыгрыш дебюта',
+                  ),
+                ),
+              ),
+              icon: const Icon(Icons.sports_esports_outlined),
             ),
             const Spacer(),
             if (line != null)

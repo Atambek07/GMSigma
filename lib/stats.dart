@@ -50,7 +50,10 @@ List<SavedGame> filterGames(Store s, StatsFilter f, DateTime now) {
   }
   return [
     for (final g in byId.values)
+      // Игра вдвоём и розыгрыши позиций не входят в личную статистику партий.
       if (g.userScore != null &&
+          g.source != 'local' &&
+          g.startFen == null &&
           f.inPeriod(g.date, now) &&
           (f.white == null || g.userWhite == f.white) &&
           (f.source == null || (f.source == 'bot') == (g.source == 'bot')))

@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../analysis.dart';
+import '../bot_style.dart';
 import '../board.dart';
 import '../chess.dart';
 import '../data/assets_db.dart';
@@ -51,6 +52,15 @@ const botLevels = <BotLevel>[
   BotLevel(10, movetimeMs: 1000),
 ];
 
+/// Уровень бота, ближайший к внутреннему рейтингу партий: для розыгрыша позиций.
+int levelForRating(int rating) {
+  var best = 1;
+  for (var n = 1; n <= 10; n++) {
+    if ((levelElo[n] - rating).abs() < (levelElo[best] - rating).abs()) best = n;
+  }
+  return best;
+}
+
 /// Экран выбора параметров партии и история сыгранных партий.
 class PlaySetupScreen extends StatefulWidget {
   const PlaySetupScreen({super.key});
@@ -63,6 +73,7 @@ class _PlaySetupScreenState extends State<PlaySetupScreen> {
   String color = 'white';
   bool check = true;
   int tcIndex = 2; // 10+0
+  BotStyle style = BotStyle.balanced;
 
   @override
   Widget build(BuildContext context) {
@@ -79,7 +90,7 @@ class _PlaySetupScreenState extends State<PlaySetupScreen> {
                 final white = color == 'random' ? math.Random().nextBool() : color == 'white';
                 Navigator.push(
                   context,
-                  MaterialPageRoute(builder: (_) => GameScreen(level: level, userWhite: white, checkMode: check, clock: timeControls[tcIndex])),
+                  MaterialPageRoute(builder: (_) => GameScreen(level: level, userWhite: white, checkMode: check, clock: timeControls[tcIndex], style: style)),
                 ).then((_) => setState(() {}));
               },
               child: const Text('Начать партию', style: TextStyle(fontSize: 17)),
@@ -116,6 +127,20 @@ class _PlaySetupScreenState extends State<PlaySetupScreen> {
               ]);
             }),
           ),
+          const SectionLabel('СТИЛЬ'),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: SegmentedButton<BotStyle>(
+              showSelectedIcon: false,
+              segments: [for (final b in BotStyle.values) ButtonSegment(value: b, label: Text(b.label))],
+              selected: {style},
+              onSelectionChanged: (v) => setState(() => style = v.first),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+            child: Text(style.about, style: TextStyle(color: Palette.dim)),
+          ),
           const SectionLabel('ЦВЕТ'),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -149,6 +174,17 @@ class _PlaySetupScreenState extends State<PlaySetupScreen> {
               onSelectionChanged: (s) => setState(() => tcIndex = s.first),
             ),
           ),
+          const SectionLabel('ВДВОЁМ'),
+          ListTile(
+            leading: const Icon(Icons.people_alt_outlined),
+            title: const Text('Игра вдвоём на одном телефоне'),
+            subtitle: Text('Часы ${timeControls[tcIndex]?.label ?? 'выключены'} · не влияет на рейтинг и ваши ошибки'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => GameScreen(level: 0, userWhite: true, twoPlayer: true, clock: timeControls[tcIndex])),
+            ).then((_) => setState(() {})),
+          ),
           if (store.games.isNotEmpty) const SectionLabel('СЫГРАННЫЕ ПАРТИИ'),
           for (final g in store.games.take(50)) GameTile(game: g, onChanged: () => setState(() {})),
         ],
@@ -172,15 +208,18 @@ class GameTile extends StatelessWidget {
       0.5 => ('Ничья', Palette.dim),
       _ => ('Не закончена', Palette.dim),
     };
-    final who = game.source == 'bot'
+    final who = game.source == 'local'
+        ? 'Вдвоём на телефоне'
+        : game.source == 'bot'
         ? 'Уровень ${game.level} · ${game.userWhite ? 'белыми' : 'чёрными'}'
         : '${game.white} — ${game.black}';
+    final c = game.clock;
     final d = game.date;
     return ListTile(
       title: Text(who, maxLines: 2, overflow: TextOverflow.ellipsis),
       subtitle: Text('${d.day.toString().padLeft(2, '0')}.${d.month.toString().padLeft(2, '0')}.${d.year} · ${(game.sans.length + 1) ~/ 2} ход.'
           '${game.review != null ? ' · разобрана' : ''}'),
-      trailing: game.source == 'bot' && game.result == '*'
+      trailing: (game.source == 'bot' || game.source == 'local') && game.result == '*'
           ? TextButton(
               onPressed: () => Navigator.push(
                 context,
@@ -188,9 +227,11 @@ class GameTile extends StatelessWidget {
                   builder: (_) => GameScreen(
                     level: game.level,
                     userWhite: game.userWhite,
-                    checkMode: true,
+                    checkMode: game.source == 'bot',
                     startFen: game.startFen,
                     resume: game,
+                    twoPlayer: game.source == 'local',
+                    clock: c == null ? null : TimeControl(c['m'] ?? 0, c['i'] ?? 0),
                   ),
                 ),
               ).then((_) => onChanged?.call()),
@@ -211,8 +252,11 @@ class GameScreen extends StatefulWidget {
   final String? title;
   final String? hintText;
   final TimeControl? clock;
-  /// Незаконченная партия, которую продолжаем (без часов: время не сохраняется).
+  /// Незаконченная партия, которую продолжаем; остаток часов берётся из неё.
   final SavedGame? resume;
+  final BotStyle style;
+  /// Игра вдвоём на одном телефоне: без движка, ходят обе стороны, не влияет на статистику.
+  final bool twoPlayer;
   const GameScreen({
     super.key,
     required this.level,
@@ -223,13 +267,15 @@ class GameScreen extends StatefulWidget {
     this.hintText,
     this.clock,
     this.resume,
+    this.style = BotStyle.balanced,
+    this.twoPlayer = false,
   });
 
   @override
   State<GameScreen> createState() => _GameScreenState();
 }
 
-class _GameScreenState extends State<GameScreen> {
+class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   late List<Position> positions;
   final sans = <String>[];
   final ucis = <String>[];
@@ -248,8 +294,12 @@ class _GameScreenState extends State<GameScreen> {
   Timer? _timer;
   DateTime _lastTick = DateTime.now();
   late final String _id = widget.resume?.id ?? DateTime.now().millisecondsSinceEpoch.toString();
+  // Пока приложение свёрнуто, часы стоят: время в фоне не списывается.
+  bool _paused = false;
+  bool autoFlip = true;
 
-  BotLevel get lv => botLevels[widget.level - 1];
+  BotLevel get lv => botLevels[(widget.twoPlayer ? 1 : widget.level) - 1];
+  bool get local => widget.twoPlayer;
   Side get userSide => widget.userWhite ? Side.white : Side.black;
   Position get pos => positions.last;
   bool get over => result != '*';
@@ -270,16 +320,35 @@ class _GameScreenState extends State<GameScreen> {
     final c = widget.clock;
     if (c != null) {
       whiteMs = blackMs = c.minutes * 60000;
+      final saved = widget.resume?.clock;
+      if (saved != null) {
+        whiteMs = saved['w'] ?? whiteMs;
+        blackMs = saved['b'] ?? blackMs;
+      }
       _timer = Timer.periodic(const Duration(milliseconds: 200), (_) => _tick());
     }
-    if (pos.turn != userSide) _engineMove();
+    if (local) flipped = autoFlip && pos.turn == Side.black;
+    WidgetsBinding.instance.addObserver(this);
+    if (!local && pos.turn != userSide) _engineMove();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _lastTick = DateTime.now();
+      _paused = false;
+    } else if (!_paused) {
+      _tick(); // списать время до сворачивания один раз
+      _paused = true;
+      _save();
+    }
   }
 
   void _tick() {
     final now = DateTime.now();
     final d = now.difference(_lastTick).inMilliseconds;
     _lastTick = now;
-    if (widget.clock == null || over || sans.isEmpty || !mounted) return;
+    if (_paused || widget.clock == null || over || sans.isEmpty || !mounted) return;
     setState(() => pos.turn == Side.white ? whiteMs -= d : blackMs -= d);
     if (whiteMs <= 0 || blackMs <= 0) {
       // shortcut: флаг всегда поражение, без проверки «у соперника не хватает материала для мата».
@@ -289,6 +358,7 @@ class _GameScreenState extends State<GameScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
     // Не уведомляем слушателей прямо во время dispose — дерево виджетов заблокировано.
     Future.microtask(_save);
@@ -306,8 +376,12 @@ class _GameScreenState extends State<GameScreen> {
       userWhite: widget.userWhite,
       level: widget.level,
       result: result,
-      white: widget.userWhite ? 'Я' : 'Компьютер ${widget.level}',
-      black: widget.userWhite ? 'Компьютер ${widget.level}' : 'Я',
+      source: local ? 'local' : 'bot',
+      white: local ? 'Белые' : widget.userWhite ? 'Я' : 'Компьютер ${widget.level}',
+      black: local ? 'Чёрные' : widget.userWhite ? 'Компьютер ${widget.level}' : 'Я',
+      clock: widget.clock == null || over
+          ? null
+          : {'m': widget.clock!.minutes, 'i': widget.clock!.increment, 'w': whiteMs, 'b': blackMs},
     );
     final existed = store.games.indexWhere((x) => x.id == _id);
     if (existed >= 0) {
@@ -336,6 +410,7 @@ class _GameScreenState extends State<GameScreen> {
       sans.add(san);
       ucis.add(uci);
       hint = null;
+      if (local && autoFlip) flipped = next.turn == Side.black;
     });
     _checkEnd();
   }
@@ -375,6 +450,10 @@ class _GameScreenState extends State<GameScreen> {
   }
 
   Future<void> onUserMove(String uci) async {
+    if (local) {
+      if (!over) _apply(uci);
+      return;
+    }
     if (over || thinking || checkingMove || pos.turn != userSide) return;
     if (checkMode && !await _confirmMove(uci)) return;
     if (over || pos.turn != userSide) return;
@@ -435,8 +514,13 @@ class _GameScreenState extends State<GameScreen> {
       mv = legal[_rnd.nextInt(legal.length)];
     } else {
       try {
-        final res = await Stockfish.instance.search(pos.fen, lv.limits);
-        mv = res.bestMove;
+        final styled = widget.style != BotStyle.balanced;
+        final l = lv.limits;
+        final res = await Stockfish.instance.search(
+          pos.fen,
+          styled ? SearchLimits(skill: l.skill, depth: l.depth, movetimeMs: l.movetimeMs, elo: l.elo, multiPv: 4) : l,
+        );
+        mv = styled ? pickStyled(pos, res.lines, widget.style, styleTolerance(widget.level)) ?? res.bestMove : res.bestMove;
         engineError = null;
       } catch (e) {
         engineError = 'Движок недоступен ($e). Компьютер ходит случайно.';
@@ -460,8 +544,8 @@ class _GameScreenState extends State<GameScreen> {
   void _undo() {
     if (thinking || sans.isEmpty) return;
     setState(() {
-      // Убираем свой последний ход и ответ компьютера.
-      final n = math.min(pos.turn == userSide ? 2 : 1, sans.length);
+      // Убираем свой последний ход и ответ компьютера; вдвоём — один ход.
+      final n = local ? 1 : math.min(pos.turn == userSide ? 2 : 1, sans.length);
       for (var i = 0; i < n; i++) {
         positions.removeLast();
         sans.removeLast();
@@ -470,8 +554,9 @@ class _GameScreenState extends State<GameScreen> {
       result = '*';
       endReason = null;
       hint = null;
+      if (local && autoFlip) flipped = pos.turn == Side.black;
     });
-    if (pos.turn != userSide) _engineMove();
+    if (!local && pos.turn != userSide) _engineMove();
   }
 
   Future<void> _hint() async {
@@ -500,12 +585,17 @@ class _GameScreenState extends State<GameScreen> {
         ],
       ),
     );
-    if (ok == true) _finish(widget.userWhite ? '0-1' : '1-0', 'Вы сдались');
+    if (ok != true) return;
+    if (local) {
+      _finish(pos.turn == Side.white ? '0-1' : '1-0', '${pos.turn == Side.white ? 'Белые' : 'Чёрные'} сдались');
+    } else {
+      _finish(widget.userWhite ? '0-1' : '1-0', 'Вы сдались');
+    }
   }
 
   /// Подсветка для режима «проверка перед ходом».
   (Map<Square, Color>, String?) _safety() {
-    if (!checkMode || over || pos.turn != userSide) return (const {}, null);
+    if (local || !checkMode || over || pos.turn != userSide) return (const {}, null);
     final hl = <Square, Color>{};
     final notes = <String>[];
     if (ucis.isNotEmpty) {
@@ -543,7 +633,7 @@ class _GameScreenState extends State<GameScreen> {
         Image.asset(side == Side.white ? 'assets/pieces/wK.png' : 'assets/pieces/bK.png', width: 25),
         const SizedBox(width: 6),
         Text(
-          '${side == userSide ? 'Вы' : 'Компьютер'}  $text',
+          '${local ? (side == Side.white ? 'Белые' : 'Чёрные') : side == userSide ? 'Вы' : 'Компьютер'}  $text',
           style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, fontFeatures: const [FontFeature.tabularFigures()],
               color: running ? Palette.bg : Palette.textStrong),
         ),
@@ -552,6 +642,7 @@ class _GameScreenState extends State<GameScreen> {
   }
 
   String _resultText() {
+    if (local) return '${switch (result) { '1-0' => 'Победа белых', '0-1' => 'Победа чёрных', _ => 'Ничья' }} · $endReason';
     final s = switch (result) {
       '1-0' => widget.userWhite ? 'Победа' : 'Поражение',
       '0-1' => widget.userWhite ? 'Поражение' : 'Победа',
@@ -567,9 +658,19 @@ class _GameScreenState extends State<GameScreen> {
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 0,
-        title: Text(widget.title ?? 'Уровень ${widget.level} · ${widget.userWhite ? 'белые' : 'чёрные'}',
+        title: Text(widget.title ?? (local ? 'Вдвоём на телефоне' : 'Уровень ${widget.level} · ${widget.userWhite ? 'белые' : 'чёрные'}'),
           maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 17, height: 1.15)),
         actions: [
+          if (local)
+            IconButton(
+              tooltip: autoFlip ? 'Автоповорот включён' : 'Автоповорот выключен',
+              icon: Icon(autoFlip ? Icons.screen_rotation_alt : Icons.stay_current_portrait),
+              onPressed: () => setState(() {
+                autoFlip = !autoFlip;
+                if (autoFlip) flipped = pos.turn == Side.black;
+              }),
+            ),
+          if (!local)
           IconButton(
             tooltip: 'Проверка перед ходом',
             icon: Icon(checkMode ? Icons.visibility : Icons.visibility_off_outlined),
@@ -586,7 +687,7 @@ class _GameScreenState extends State<GameScreen> {
         board: ChessBoard(
             position: pos,
             flipped: flipped,
-            movableSide: over || thinking || checkingMove ? null : userSide,
+            movableSide: over || thinking || checkingMove ? null : local ? pos.turn : userSide,
             onMove: onUserMove,
             lastMove: last == null ? null : (last.from, last.to),
             highlights: hl,
@@ -594,22 +695,28 @@ class _GameScreenState extends State<GameScreen> {
           ),
         children: [
           if (widget.hintText != null) InfoBox(widget.hintText!),
+          if (widget.clock != null && !over)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: Text('Часы стоят, пока приложение свёрнуто; партия сохраняется и продолжается с тем же временем.',
+                  style: TextStyle(color: Palette.dim, fontSize: 13)),
+            ),
           if (sans.isNotEmpty) MoveStrip(labels: sans.map(ruSan).toList(), current: sans.length - 1, startPly: positions.first.ply),
           if (!over && !checkingMove && !thinking && safetyText == null && engineError == null)
-            const InfoBox('Ваш ход'),
+            InfoBox(local ? 'Ход ${pos.turn == Side.white ? 'белых' : 'чёрных'}' : 'Ваш ход'),
           if (engineError != null) InfoBox(engineError!, color: Palette.bad),
           if (over)
             InfoBox(_resultText(), color: Palette.accent)
           else if (checkingMove)
-            const InfoBox('Проверяю ход…', color: Palette.dim)
+            InfoBox('Проверяю ход…', color: Palette.dim)
           else if (thinking)
-            const InfoBox('Компьютер думает…', color: Palette.dim)
+            InfoBox('Компьютер думает…', color: Palette.dim)
           else if (safetyText != null)
             InfoBox(safetyText, color: Palette.warn),
           Padding(
             padding: const EdgeInsets.all(12),
             child: Wrap(spacing: 8, runSpacing: 8, children: [
-              if (lv.easy && !over)
+              if (lv.easy && !over && !local)
                 OutlinedButton.icon(onPressed: _hint, icon: const Icon(Icons.lightbulb_outline), label: const Text('Подсказка')),
               if (lv.easy)
                 OutlinedButton.icon(onPressed: sans.isEmpty ? null : _undo, icon: const Icon(Icons.undo), label: const Text('Отменить')),
@@ -637,6 +744,8 @@ class _GameScreenState extends State<GameScreen> {
                         title: widget.title,
                         hintText: widget.hintText,
                         clock: widget.clock,
+                        style: widget.style,
+                        twoPlayer: local,
                       ),
                     ),
                   ),

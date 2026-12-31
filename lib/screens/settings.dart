@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../logic.dart';
 import '../board.dart';
+import '../chess.dart';
 import '../store.dart';
 import '../ui.dart';
 
@@ -114,6 +115,58 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
           ]),
         ),
+        const SectionLabel('ОФОРМЛЕНИЕ'),
+        SwitchListTile(
+          value: Store.instance.lightTheme,
+          onChanged: (v) {
+            Store.instance.lightTheme = v;
+            Store.instance.save();
+          },
+          title: const Text('Светлая тема'),
+          subtitle: const Text('После переключения приложение откроется с главной'),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Wrap(spacing: 8, children: [
+            for (final (i, label) in const [(0, 'Фигуры: рисунки'), (1, 'Фигуры: символы')])
+              ChoiceChip(
+                showCheckmark: false,
+                avatar: SizedBox.square(dimension: 22, child: PieceView(Piece(color: Side.white, role: Role.knight), set: i)),
+                label: Text(label),
+                selected: Store.instance.pieceSet == i,
+                onSelected: (_) {
+                  setState(() => Store.instance.pieceSet = i);
+                  Store.instance.save();
+                },
+              ),
+          ]),
+        ),
+        SwitchListTile(
+          value: Store.instance.animations,
+          onChanged: (v) {
+            setState(() => Store.instance.animations = v);
+            Store.instance.save();
+          },
+          title: const Text('Анимация'),
+          subtitle: const Text('Движение фигур и переходы между экранами'),
+        ),
+        SwitchListTile(
+          value: Store.instance.moveSound,
+          onChanged: (v) {
+            setState(() => Store.instance.moveSound = v);
+            Store.instance.save();
+          },
+          title: const Text('Звук хода'),
+          subtitle: const Text('Системный щелчок; зависит от звуков касания в Android'),
+        ),
+        SwitchListTile(
+          value: Store.instance.haptics,
+          onChanged: (v) {
+            setState(() => Store.instance.haptics = v);
+            Store.instance.save();
+          },
+          title: const Text('Вибрация при ходе'),
+        ),
         const SectionLabel('НАПОМИНАНИЕ'),
         SwitchListTile(
           value: reminder != null,
@@ -124,7 +177,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         if (reminder != null) ...[
           ListTile(
             title: const Text('Время'),
-            trailing: Text(_fmt(reminder!), style: const TextStyle(fontSize: 18, color: Palette.textStrong)),
+            trailing: Text(_fmt(reminder!), style: TextStyle(fontSize: 18, color: Palette.textStrong)),
             onTap: _pickTime,
           ),
           ListTile(

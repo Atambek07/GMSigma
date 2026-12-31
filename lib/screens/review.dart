@@ -13,6 +13,7 @@ import '../ui.dart';
 import '../opening_tree.dart';
 import 'analysis_board.dart';
 import 'opening_tree.dart';
+import 'play.dart';
 
 Color _color(MoveClass c) => switch (c) {
   MoveClass.brilliant => const Color(0xFF36DFCC),
@@ -171,7 +172,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
     final text = 'Ход ${d.ply ~/ 2 + 1}: в партии ${ruSan(d.played)}, по репертуару '
         '${d.expected.map(ruSan).join(' или ')}. ${d.verdict}';
     return ListTile(
-      leading: const Icon(Icons.account_tree_outlined, color: Palette.accent),
+      leading: Icon(Icons.account_tree_outlined, color: Palette.accent),
       title: const Text('Выход из репертуара'),
       subtitle: Text(text),
       trailing: const Icon(Icons.chevron_right),
@@ -299,7 +300,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
               children: [
                 LinearProgressIndicator(value: progress),
                 const SizedBox(height: 8),
-                Text('Анализ: ${(progress * 100).round()}%', style: const TextStyle(color: Palette.dim)),
+                Text('Анализ: ${(progress * 100).round()}%', style: TextStyle(color: Palette.dim)),
               ],
             ),
           ),
@@ -309,6 +310,24 @@ class _ReviewScreenState extends State<ReviewScreen> {
             onPressed: () => _retry(cur, ply - 1),
             icon: const Icon(Icons.replay),
             label: const Text('Переиграть ход'),
+          ),
+        if (ply > 0 && ply < positions.length && !positions[ply - 1].isGameOver)
+          TextButton.icon(
+            // Разыгрываем позицию до хода: можно сыграть иначе, чем в партии.
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => GameScreen(
+                  level: levelForRating(Store.instance.gameRating),
+                  userWhite: widget.game.userWhite,
+                  checkMode: true,
+                  startFen: positions[ply - 1].fen,
+                  title: 'Розыгрыш с ${(ply - 1) ~/ 2 + 1}-го хода',
+                ),
+              ),
+            ),
+            icon: const Icon(Icons.sports_esports_outlined),
+            label: const Text('Разыграть с этого хода'),
           ),
         if (r != null) _summary(r),
         ?_deviation(),
@@ -325,7 +344,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
           padding: const EdgeInsets.all(16),
           child: SelectableText(
             movesToPgn(sans, startPly: positions.first.ply, russian: true),
-            style: const TextStyle(height: 1.5, color: Palette.dim),
+            style: TextStyle(height: 1.5, color: Palette.dim),
           ),
         ),
     ];
