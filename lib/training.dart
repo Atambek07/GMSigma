@@ -9,15 +9,24 @@ const myMistakeTheme = 'myMistake';
 
 enum TrainingMode { practice, daily, personal, sprint, streak, review, retry }
 
+/// Часы тренировок: в тестах подменяются, чтобы проверять спринт и смену дня.
+DateTime Function() clock = DateTime.now;
+
+/// Задача дня закрепляется при первом показе, чтобы изменение рейтинга днём её не меняло.
 PuzzleItem? dailyPuzzle() {
   final s = Store.instance;
-  final day = DateTime.now();
+  final day = dayKey(clock());
   final all = AssetsDb.instance.puzzles;
-  if (s.dailyAttemptDay == dayKey(day)) {
+  if (s.dailyPinDay == day || s.dailyAttemptDay == day) {
     final pinned = all.where((p) => p.id == s.dailyId).firstOrNull;
     if (pinned != null) return pinned;
   }
-  return pickPuzzle(all, s.puzzleRating, seed: daySeed(day));
+  final picked = pickPuzzle(all, s.puzzleRating, seed: daySeed(clock()));
+  if (picked != null) {
+    s.dailyPinDay = day;
+    s.dailyId = picked.id;
+  }
+  return picked;
 }
 
 extension TrainingProfile on Store {
@@ -56,6 +65,8 @@ class PuzzleSession {
   final TrainingMode mode;
   final List<PuzzleItem> retry;
   final Set<String> seen = {};
+  // Одна и та же позиция может прийти из разных партий под разными id.
+  final Set<String> seenFens = {};
   final _rnd = math.Random();
   final missed = <PuzzleItem>[];
   int solved = 0;
@@ -88,15 +99,39 @@ class PuzzleSession {
   }
 
   PuzzleItem? next() {
-    if (daily) return seen.isEmpty ? dailyPuzzle() : null;
-    if (mode == TrainingMode.retry) return retry.where((p) => !seen.contains(p.id)).firstOrNull;
+    reason = '';
+    for (var tries = 0; tries < 50; tries++) {
+      final picked = _next();
+      if (picked == null) return null;
+      final (item, kind) = picked;
+      if (seenFens.add(item.fen)) {
+        if (kind == 'repeat') repeats++;
+        if (kind == 'own') own++;
+        reason = switch (kind) {
+          'repeat' => 'Повторение по расписанию',
+          'own' => 'Из вашей партии',
+          'focus' => 'Тренируем слабую тему',
+          'rating' => 'По рейтингу',
+          _ => '',
+        };
+        seen.add(item.id);
+        return item;
+      }
+      seen.add(item.id);
+    }
+    return null;
+  }
+
+  (PuzzleItem, String)? _next() {
+    (PuzzleItem, String)? as(PuzzleItem? p, String kind) => p == null ? null : (p, kind);
+    if (daily) return seen.isEmpty ? as(dailyPuzzle(), '') : null;
+    if (mode == TrainingMode.retry) return as(retry.where((p) => !seen.contains(p.id)).firstOrNull, '');
     if (mode == TrainingMode.personal && answered >= 10) return null;
     final s = Store.instance;
     final all = AssetsDb.instance.puzzles;
     final personal = mode == TrainingMode.personal;
     final mine = theme == myMistakeTheme;
-    final now = DateTime.now();
-    reason = '';
+    final now = clock();
     if (personal || mine || mode == TrainingMode.review) {
       final ownItems = [for (final l in s.myPuzzles) ?PuzzleItem.parse(l)].where((p) => !seen.contains(p.id)).toList();
       final due = s.puzzleRepeats.entries.where((e) => e.value.ready(now) && !seen.contains(e.key)).toList()
@@ -110,9 +145,7 @@ class PuzzleSession {
         for (final entry in due) {
           final item = available[entry.key];
           if (item == null) continue;
-          repeats++;
-          reason = 'Повторение по расписанию';
-          return item;
+          return (item, 'repeat');
         }
       }
       if (mode == TrainingMode.review) return null;
@@ -124,12 +157,9 @@ class PuzzleSession {
           // В первой группе недавних партий сначала возвращаемся к наиболее дорогим ошибкам.
           final candidates = fresh.take(20).toList();
           double accuracy(PuzzleItem p) => s.puzzleSource(p.id)?.review?.accuracy ?? 100;
-          final chosen = candidates.reduce((a, b) => accuracy(a) <= accuracy(b) ? a : b);
-          own++;
-          reason = 'Из вашей партии';
-          return chosen;
+          return (candidates.reduce((a, b) => accuracy(a) <= accuracy(b) ? a : b), 'own');
         }
-        if (mine) return ownItems.isEmpty ? null : ownItems[_rnd.nextInt(ownItems.length)];
+        if (mine) return ownItems.isEmpty ? null : (ownItems[_rnd.nextInt(ownItems.length)], 'own');
       }
     }
     final excluded = {...s.solvedPuzzles, ...s.puzzleRepeats.keys, ...seen};
@@ -139,12 +169,8 @@ class PuzzleSession {
     if (personal && focus.isNotEmpty && answered.isOdd) {
       final topic = focus[(answered ~/ 2) % focus.length];
       final candidate = pick(topic, excluded);
-      if (candidate != null && (candidate.rating - target).abs() <= 150) {
-        reason = 'Тренируем слабую тему';
-        return candidate;
-      }
+      if (candidate != null && (candidate.rating - target).abs() <= 150) return (candidate, 'focus');
     }
-    reason = 'По рейтингу';
-    return pick(theme, excluded) ?? pick(theme, seen);
+    return as(pick(theme, excluded) ?? pick(theme, seen), 'rating');
   }
 }

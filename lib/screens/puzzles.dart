@@ -110,7 +110,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
                 ListTile(
                   leading: const Icon(Icons.today),
                   title: const Text('Задача дня'),
-                  subtitle: Text(s.dailySolvedDay == dayKey(DateTime.now()) ? 'Решена сегодня' : 'Не решена'),
+                  subtitle: Text(s.dailySolvedDay == dayKey(clock()) ? 'Решена сегодня' : 'Не решена'),
                   onTap: () => _open(PuzzleSession.daily()),
                 ),
                 ListTile(
@@ -191,7 +191,7 @@ class _PuzzleScreenState extends State<PuzzleScreen> {
   DateTime? deadline;
   int seconds = 180;
   int delta = 0;
-  bool get expired => deadline != null && !DateTime.now().isBefore(deadline!);
+  bool get expired => deadline != null && !clock().isBefore(deadline!);
 
   @override
   void dispose() {
@@ -205,12 +205,12 @@ class _PuzzleScreenState extends State<PuzzleScreen> {
   }
 
   void _startSprint() {
-    deadline = DateTime.now().add(const Duration(minutes: 3));
+    deadline = clock().add(const Duration(minutes: 3));
     ticker = Timer.periodic(const Duration(seconds: 1), (_) {
       if (expired) {
         _finish();
       } else {
-        setState(() => seconds = (deadline!.difference(DateTime.now()).inMilliseconds / 1000).ceil().clamp(0, 180));
+        setState(() => seconds = (deadline!.difference(clock()).inMilliseconds / 1000).ceil().clamp(0, 180));
       }
     });
   }
@@ -231,7 +231,6 @@ class _PuzzleScreenState extends State<PuzzleScreen> {
     setState(() {
       p = next;
       delta = 0;
-      widget.session.seen.add(next.id);
       positions = [posFromFen(next.fen)];
       step = 0;
       failed = false;
@@ -265,7 +264,7 @@ class _PuzzleScreenState extends State<PuzzleScreen> {
     if (recorded || p == null) return;
     recorded = true;
     final s = Store.instance;
-    final today = dayKey(DateTime.now());
+    final today = dayKey(clock());
     session.answer(p!, ok);
     if (session.daily) {
       if (s.dailySolvedDay == today || s.dailyAttemptDay == today) {
@@ -344,6 +343,11 @@ class _PuzzleScreenState extends State<PuzzleScreen> {
     });
     if (step >= puzzle.moves.length) {
       _record(true);
+      // После подсказки задача дня считается пройденной, но рейтинг уже учтён как ошибка.
+      if (session.daily && Store.instance.dailySolvedDay != dayKey(clock())) {
+        Store.instance.dailySolvedDay = dayKey(clock());
+        Store.instance.save();
+      }
       if (session.competitive) return _load();
       setState(() {
         solved = true;
@@ -497,11 +501,23 @@ class _PuzzleScreenState extends State<PuzzleScreen> {
             Text(
               session.theme == myMistakeTheme
                   ? 'Пока нет позиций. Разберите свою партию движком, чтобы потренировать ошибки.'
+                  : session.mode == TrainingMode.sprint
+                  ? 'Время вышло, ответов нет. Попробуйте ещё раз: в спринте ошибка не останавливает серию.'
+                  : session.mode == TrainingMode.streak
+                  ? 'Серия закончилась на первой задаче. Рекорд · ${Store.instance.streakBest}'
                   : 'Сейчас нет задач для этого режима.',
             )
           else ...[
             Text('${session.solved} из $n', style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w800)),
             const Text('Решено с первой попытки'),
+            if (session.own > 0 || session.repeats > 0)
+              Text(
+                [
+                  if (session.own > 0) 'Из ваших партий · ${session.own}',
+                  if (session.repeats > 0) 'Повторений · ${session.repeats}',
+                ].join('   ·   '),
+                style: const TextStyle(color: Palette.dim),
+              ),
             const SizedBox(height: 14),
             LinearProgressIndicator(value: session.solved / n, minHeight: 8),
             const SizedBox(height: 18),

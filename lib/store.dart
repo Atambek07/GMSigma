@@ -117,6 +117,7 @@ class Store extends ChangeNotifier {
   String? dailySolvedDay;
   String? dailyAttemptDay;
   String? dailyId;
+  String? dailyPinDay;
   Map<String, PuzzleRepeat> puzzleRepeats = {};
   int sprintBest = 0;
   int streakBest = 0;
@@ -185,6 +186,7 @@ class Store extends ChangeNotifier {
     dailySolvedDay = j['dailySolvedDay'] as String?;
     dailyAttemptDay = j['dailyAttemptDay'] as String?;
     dailyId = j['dailyId'] as String?;
+    dailyPinDay = j['dailyPinDay'] as String?;
     sprintBest = j['sprintBest'] as int? ?? 0;
     streakBest = j['streakBest'] as int? ?? 0;
     puzzleRepeats = {
@@ -217,6 +219,7 @@ class Store extends ChangeNotifier {
         'dailySolvedDay': dailySolvedDay,
         'dailyAttemptDay': dailyAttemptDay,
         'dailyId': dailyId,
+        'dailyPinDay': dailyPinDay,
         'sprintBest': sprintBest,
         'streakBest': streakBest,
         'puzzleRepeats': {
@@ -275,6 +278,12 @@ class Store extends ChangeNotifier {
     }
     imported = imp;
     await save(importedToo: true);
+  }
+
+  @visibleForTesting
+  void resetState() {
+    _fromJson({});
+    imported = [];
   }
 
   void markActive() => activeDays.add(dayKey(DateTime.now()));
