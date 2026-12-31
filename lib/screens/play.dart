@@ -70,32 +70,57 @@ class _PlaySetupScreenState extends State<PlaySetupScreen> {
     final lv = botLevels[level - 1];
     return Scaffold(
       appBar: AppBar(title: const Text('Игра с компьютером')),
-      body: ListView(
+      bottomNavigationBar: SafeArea(top: false, child: Center(heightFactor: 1,
+        child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 720), child: SizedBox(
+          width: double.infinity, child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: FilledButton(
+              onPressed: () {
+                final white = color == 'random' ? math.Random().nextBool() : color == 'white';
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => GameScreen(level: level, userWhite: white, checkMode: check, clock: timeControls[tcIndex])),
+                ).then((_) => setState(() {}));
+              },
+              child: const Text('Начать партию', style: TextStyle(fontSize: 17)),
+            ),
+          ))))),
+      body: PageList(
         padding: const EdgeInsets.only(bottom: 24),
         children: [
-          const SectionLabel('УРОВЕНЬ'),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Wrap(spacing: 8, runSpacing: 8, children: [
-              for (final l in botLevels)
-                ChoiceChip(
-                  label: SizedBox(width: 22, child: Text('${l.n}', textAlign: TextAlign.center)),
-                  selected: l.n == level,
-                  onSelected: (_) => setState(() => level = l.n),
-                ),
-            ]),
-          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-            child: Text(
-              'Примерно ${lv.approxElo} Эло${lv.easy ? ' · доступны подсказка и отмена хода' : ''}',
-              style: const TextStyle(color: Palette.dim),
-            ),
+            child: Card(child: ListTile(
+              leading: CircleAvatar(backgroundColor: Palette.accent, child: Image.asset('assets/pieces/bN.png', width: 34)),
+              title: Text('Уровень $level · ≈${lv.approxElo} Эло'),
+              subtitle: Text(lv.easy ? 'Подсказки и отмена хода' : 'Без подсказок и отмены'),
+            )),
+          ),
+          const SectionLabel('СИЛА СОПЕРНИКА'),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: LayoutBuilder(builder: (context, box) {
+              final count = box.maxWidth >= 540 ? 10 : 5;
+              return Wrap(runSpacing: 6, children: [
+                for (final l in botLevels)
+                  SizedBox(width: box.maxWidth / count, child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 3),
+                    child: ChoiceChip(
+                      padding: const EdgeInsets.symmetric(vertical: 9),
+                      labelPadding: EdgeInsets.zero, showCheckmark: false,
+                      label: Center(child: Text('${l.n}', style: const TextStyle(fontWeight: FontWeight.w700))),
+                      selected: l.n == level,
+                      onSelected: (_) => setState(() => level = l.n),
+                    ),
+                  )),
+              ]);
+            }),
           ),
           const SectionLabel('ЦВЕТ'),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: SegmentedButton<String>(
+              showSelectedIcon: false,
               segments: const [
                 ButtonSegment(value: 'white', label: Text('Белые')),
                 ButtonSegment(value: 'random', label: Text('Случайно')),
@@ -118,23 +143,10 @@ class _PlaySetupScreenState extends State<PlaySetupScreen> {
               showSelectedIcon: false,
               segments: [
                 for (var i = 0; i < timeControls.length; i++)
-                  ButtonSegment(value: i, label: Text(timeControls[i]?.label ?? 'Без часов')),
+                  ButtonSegment(value: i, label: Text(timeControls[i]?.label ?? 'Нет')),
               ],
               selected: {tcIndex},
               onSelectionChanged: (s) => setState(() => tcIndex = s.first),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: FilledButton(
-              onPressed: () {
-                final white = color == 'random' ? math.Random().nextBool() : color == 'white';
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => GameScreen(level: level, userWhite: white, checkMode: check, clock: timeControls[tcIndex])),
-                ).then((_) => setState(() {}));
-              },
-              child: const Text('Начать партию', style: TextStyle(fontSize: 17)),
             ),
           ),
           if (store.games.isNotEmpty) const SectionLabel('СЫГРАННЫЕ ПАРТИИ'),
@@ -161,11 +173,11 @@ class GameTile extends StatelessWidget {
       _ => ('Не закончена', Palette.dim),
     };
     final who = game.source == 'bot'
-        ? 'Компьютер, уровень ${game.level} · ${game.userWhite ? 'белыми' : 'чёрными'}'
+        ? 'Уровень ${game.level} · ${game.userWhite ? 'белыми' : 'чёрными'}'
         : '${game.white} — ${game.black}';
     final d = game.date;
     return ListTile(
-      title: Text(who, maxLines: 1, overflow: TextOverflow.ellipsis),
+      title: Text(who, maxLines: 2, overflow: TextOverflow.ellipsis),
       subtitle: Text('${d.day.toString().padLeft(2, '0')}.${d.month.toString().padLeft(2, '0')}.${d.year} · ${(game.sans.length + 1) ~/ 2} ход.'
           '${game.review != null ? ' · разобрана' : ''}'),
       trailing: game.source == 'bot' && game.result == '*'
@@ -525,19 +537,17 @@ class _GameScreenState extends State<GameScreen> {
     final m = t ~/ 60000, sec = (t % 60000) ~/ 1000, tenth = (t % 1000) ~/ 100;
     final text = t < 20000 ? '$m:${sec.toString().padLeft(2, '0')}.$tenth' : '$m:${sec.toString().padLeft(2, '0')}';
     return Container(
-      alignment: Alignment.centerRight,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(
-          color: running ? (t < 20000 ? Palette.bad : Palette.good) : Palette.surface,
-          borderRadius: BorderRadius.circular(4),
-        ),
-        child: Text(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+      color: running ? (t < 20000 ? Palette.bad : Palette.accent) : Palette.surface,
+      child: FittedBox(fit: BoxFit.scaleDown, child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Image.asset(side == Side.white ? 'assets/pieces/wK.png' : 'assets/pieces/bK.png', width: 25),
+        const SizedBox(width: 6),
+        Text(
           '${side == userSide ? 'Вы' : 'Компьютер'}  $text',
-          style: TextStyle(fontSize: 20, fontFeatures: const [FontFeature.tabularFigures()], color: running ? Colors.white : Palette.textStrong),
+          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, fontFeatures: const [FontFeature.tabularFigures()],
+              color: running ? Palette.bg : Palette.textStrong),
         ),
-      ),
+      ])),
     );
   }
 
@@ -556,7 +566,9 @@ class _GameScreenState extends State<GameScreen> {
     final last = ucis.isEmpty ? null : parseUci(ucis.last);
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.title ?? 'Уровень ${widget.level} · ${widget.userWhite ? 'белые' : 'чёрные'}'),
+        titleSpacing: 0,
+        title: Text(widget.title ?? 'Уровень ${widget.level} · ${widget.userWhite ? 'белые' : 'чёрные'}',
+          maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 17, height: 1.15)),
         actions: [
           IconButton(
             tooltip: 'Проверка перед ходом',
@@ -566,11 +578,12 @@ class _GameScreenState extends State<GameScreen> {
           IconButton(tooltip: 'Перевернуть', icon: const Icon(Icons.swap_vert), onPressed: () => setState(() => flipped = !flipped)),
         ],
       ),
-      body: ListView(
-        children: [
-          if (widget.hintText != null) InfoBox(widget.hintText!),
-          if (widget.clock != null) _clockRow(top: true),
-          ChessBoard(
+      body: BoardLayout(
+        clocks: widget.clock == null ? null : Row(children: [
+          Expanded(child: _clockRow(top: true)),
+          Expanded(child: _clockRow(top: false)),
+        ]),
+        board: ChessBoard(
             position: pos,
             flipped: flipped,
             movableSide: over || thinking || checkingMove ? null : userSide,
@@ -579,8 +592,11 @@ class _GameScreenState extends State<GameScreen> {
             highlights: hl,
             arrows: [?hint],
           ),
-          if (widget.clock != null) _clockRow(top: false),
-          MoveStrip(labels: sans.map(ruSan).toList(), current: sans.length - 1, startPly: positions.first.ply),
+        children: [
+          if (widget.hintText != null) InfoBox(widget.hintText!),
+          if (sans.isNotEmpty) MoveStrip(labels: sans.map(ruSan).toList(), current: sans.length - 1, startPly: positions.first.ply),
+          if (!over && !checkingMove && !thinking && safetyText == null && engineError == null)
+            const InfoBox('Ваш ход'),
           if (engineError != null) InfoBox(engineError!, color: Palette.bad),
           if (over)
             InfoBox(_resultText(), color: Palette.accent)

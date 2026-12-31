@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../logic.dart';
+import '../board.dart';
 import '../store.dart';
 import '../ui.dart';
 
@@ -93,7 +94,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Настройки')),
-      body: ListView(children: [
+      body: PageList(children: [
+        const SectionLabel('ЦВЕТ ДОСКИ'),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final (index, style) in boardStyles.indexed)
+              ChoiceChip(
+                showCheckmark: false,
+                avatar: Row(children: [
+                  for (final color in [style.$2, style.$3]) Expanded(child: ColoredBox(color: color, child: const SizedBox.expand())),
+                ]),
+                label: Text(style.$1),
+                selected: Store.instance.boardStyle == index,
+                onSelected: (_) {
+                  setState(() => Store.instance.boardStyle = index);
+                  Store.instance.save();
+                },
+              ),
+          ]),
+        ),
         const SectionLabel('НАПОМИНАНИЕ'),
         SwitchListTile(
           value: reminder != null,

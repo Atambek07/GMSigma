@@ -44,6 +44,59 @@ void main() {
     expect(t.takeException(), isNull);
   }
 
+  testWidgets('Навигация, фильтр 1.e4 и поворот телефона', (t) async {
+    phone(t);
+    await t.runAsync(() => AssetsDb.instance.load());
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(320, 568);
+    await t.pumpWidget(const ChessApp());
+    await t.pumpAndSettle();
+    await t.tap(find.text('Дебюты'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('1.e4'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('Тихая итальянская'), findsOneWidget);
+    t.view.physicalSize = const Size(844, 390);
+    await t.pumpAndSettle();
+    expect(find.byType(NavigationRail), findsOneWidget);
+    expect(find.textContaining('Тихая итальянская'), findsOneWidget);
+    for (final label in ['Задачи', 'Партии', 'Главная']) {
+      await t.tap(find.text(label).last);
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+    }
+    await t.tap(find.text('Играть'));
+    await t.pumpAndSettle();
+    expect(find.text('Начать партию'), findsOneWidget);
+  });
+
+  testWidgets('Узкий экран, крупный шрифт и горизонтальный режим', (t) async {
+    phone(t);
+    t.view.devicePixelRatio = 1;
+    await t.runAsync(() => AssetsDb.instance.load());
+    for (final screen in [
+      const PlaySetupScreen(), const GameScreen(level: 3, userWhite: true, checkMode: false, clock: TimeControl(10, 0)),
+      const PuzzlesScreen(), const OpeningsScreen(), const SettingsScreen(), const ProgressScreen(),
+      const LessonsScreen(), const MyGamesScreen(), const AnalysisBoardScreen(),
+      LineTrainerScreen(line: builtinLines.first), PuzzleScreen(session: PuzzleSession.daily()),
+    ]) {
+      for (final size in [const Size(320, 568), const Size(640, 320), const Size(900, 1100)]) {
+        t.view.physicalSize = size;
+        await t.pumpWidget(MaterialApp(home: MediaQuery(
+          data: MediaQueryData(size: size, textScaler: const TextScaler.linear(1.35)), child: screen)));
+        await t.pump(const Duration(milliseconds: 100));
+        expect(t.takeException(), isNull, reason: '${screen.runtimeType} $size');
+        if (find.byType(ChessBoard).evaluate().isNotEmpty) {
+          final rect = t.getRect(find.byType(ChessBoard).first);
+          expect(rect.width, closeTo(rect.height, 0.01));
+          expect(rect.bottom, lessThanOrEqualTo(size.height));
+        }
+      }
+      await t.pumpWidget(const SizedBox());
+      await t.pump(const Duration(seconds: 1));
+    }
+  });
+
   testWidgets('Главный экран', (t) async {
     phone(t);
     await t.runAsync(() => AssetsDb.instance.load());

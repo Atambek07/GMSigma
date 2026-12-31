@@ -19,6 +19,7 @@ class MyGamesScreen extends StatefulWidget {
 }
 
 class _MyGamesScreenState extends State<MyGamesScreen> {
+  bool history = true;
   String? status;
   bool busy = false;
   double? progress;
@@ -197,7 +198,22 @@ class _MyGamesScreenState extends State<MyGamesScreen> {
     final issues = s.openingIssues.map(OpeningIssue.fromJson).toList();
     return Scaffold(
       appBar: AppBar(title: const Text('Мои партии')),
-      body: ListView(padding: const EdgeInsets.only(bottom: 24), children: [
+      body: PageList(padding: const EdgeInsets.only(bottom: 24), children: [
+        Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
+          child: SegmentedButton<bool>(
+            showSelectedIcon: false, selected: {history},
+            segments: const [
+              ButtonSegment(value: true, label: Text('История')),
+              ButtonSegment(value: false, label: Text('Статистика')),
+            ],
+            onSelectionChanged: (v) => setState(() => history = v.first),
+          )),
+        ExpansionTile(
+          leading: const Icon(Icons.cloud_download_outlined),
+          title: const Text('Загрузить партии'),
+          subtitle: const Text('Chess.com и Lichess'),
+          initiallyExpanded: s.imported.isEmpty && s.games.isEmpty,
+          children: [
         ListTile(
           title: Text('Lichess: ${s.lichessNick}'),
           trailing: IconButton(icon: const Icon(Icons.edit_outlined), onPressed: busy ? null : () => _editNick(true)),
@@ -213,6 +229,7 @@ class _MyGamesScreenState extends State<MyGamesScreen> {
             OutlinedButton(onPressed: busy ? null : () => _import('lichess'), child: const Text('Загрузить с Lichess')),
           ]),
         ),
+        ]),
         if (status != null) Padding(padding: const EdgeInsets.fromLTRB(0, 12, 0, 0), child: InfoBox(status!, color: Palette.dim)),
         if (progress != null)
           Padding(
@@ -222,7 +239,11 @@ class _MyGamesScreenState extends State<MyGamesScreen> {
               TextButton(onPressed: () => setState(() => cancel = true), child: const Text('Стоп')),
             ]),
           ),
-        if (s.imported.isNotEmpty) ...[
+        if (history && s.games.isNotEmpty) ...[
+          const SectionLabel('С КОМПЬЮТЕРОМ'),
+          for (final g in s.games.take(10)) GameTile(game: g, onChanged: () => setState(() {})),
+        ],
+        if (!history && s.imported.isNotEmpty) ...[
           const SectionLabel('МОИ ДЕБЮТЫ'),
           ..._openingStats(),
           Padding(
@@ -240,9 +261,9 @@ class _MyGamesScreenState extends State<MyGamesScreen> {
             ),
           ),
         ],
-        if (issues.isNotEmpty) ..._issueSection(issues),
-        if (s.imported.isNotEmpty) SectionLabel('ПАРТИИ (${s.imported.length})'),
-        for (final g in s.imported.take(100)) GameTile(game: g, onChanged: () => setState(() {})),
+        if (!history && issues.isNotEmpty) ..._issueSection(issues),
+        if (history && s.imported.isNotEmpty) SectionLabel('ЗАГРУЖЕННЫЕ (${s.imported.length})'),
+        if (history) for (final g in s.imported.take(100)) GameTile(game: g, onChanged: () => setState(() {})),
         if (s.imported.isEmpty)
           const Padding(
             padding: EdgeInsets.all(16),

@@ -19,35 +19,50 @@ class OpeningsScreen extends StatefulWidget {
 }
 
 class _OpeningsScreenState extends State<OpeningsScreen> {
+  String filter = 'Все';
+
   @override
   Widget build(BuildContext context) {
     final store = Store.instance;
     final groups = <String, List<RepLine>>{};
     for (final l in store.allLines) {
+      if (filter == 'Чёрные' && l.white) continue;
+      if (filter == 'Свои' && !l.custom) continue;
+      if (filter.startsWith('1.') && (!l.white || l.moves.isEmpty || l.moves.first.san != filter.substring(2))) continue;
       groups.putIfAbsent('${l.opening} · ${l.white ? 'белыми' : 'чёрными'}', () => []).add(l);
     }
     final due = store.dueCards().length;
     return Scaffold(
-      appBar: AppBar(title: const Text('Дебюты')),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AddOpeningScreen())).then((_) => setState(() {})),
-        icon: const Icon(Icons.add),
-        label: const Text('Добавить дебют'),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.only(bottom: 88),
+      appBar: AppBar(title: const Text('Дебюты'), actions: [
+        IconButton(tooltip: 'Добавить дебют', icon: const Icon(Icons.add_rounded),
+          onPressed: () async {
+            final count = store.customLines.length;
+            await Navigator.push(context, MaterialPageRoute(builder: (_) => const AddOpeningScreen()));
+            if (mounted && count < store.customLines.length) setState(() => filter = 'Свои');
+          }),
+      ]),
+      body: PageList(
         children: [
           Padding(
             padding: const EdgeInsets.all(16),
             child: FilledButton(
               onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ReviewSessionScreen())).then((_) => setState(() {})),
-              child: Text(due > 0 ? 'Повторение: $due к повторению' : 'Повторение (10 минут)'),
+              child: Text(due > 0 ? 'Повторить позиции · $due' : 'Повторение (10 минут)'),
             ),
           ),
+          Padding(padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Wrap(spacing: 6, children: [
+              for (final label in ['Все','1.e4','1.d4','Чёрные','Свои'])
+                ChoiceChip(label: Text(label), showCheckmark: false, labelPadding: const EdgeInsets.symmetric(horizontal: 3),
+                  selected: label == filter, onSelected: (_) => setState(() => filter = label)),
+            ])),
+          if (groups.isEmpty) const Padding(padding: EdgeInsets.all(20), child: Text('Нажмите «+», чтобы добавить вариант из каталога или на доске.')),
           for (final e in groups.entries) ...[
             SectionLabel(e.key.toUpperCase()),
             for (final l in e.value)
               ListTile(
+                leading: Icon(store.linePracticed.containsKey(l.id) ? Icons.check_circle : Icons.play_circle_outline,
+                    color: store.linePracticed.containsKey(l.id) ? Palette.good : Palette.dim),
                 title: Text(l.name),
                 subtitle: Text(_status(l)),
                 trailing: const Icon(Icons.chevron_right),
@@ -227,8 +242,18 @@ class _LineTrainerScreenState extends State<LineTrainerScreen> {
       last = positions[positions.length - 2].parseSan(line.moves[idx - 1].san) as NormalMove?;
     }
     return Scaffold(
-      appBar: AppBar(title: Text(line.name, overflow: TextOverflow.ellipsis)),
-      body: ListView(children: [
+      appBar: AppBar(titleSpacing: 0, title: Tooltip(message: line.name, child: Text(line.name,
+          maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 17, height: 1.15)))),
+      body: BoardLayout(
+        board: ChessBoard(
+          position: pos,
+          flipped: !line.white,
+          movableSide: userTurn ? userSide : null,
+          onMove: _onMove,
+          lastMove: last == null ? null : (last.from, last.to),
+          arrows: [?arrow],
+        ),
+        children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
           child: SegmentedButton<bool>(
@@ -243,21 +268,13 @@ class _LineTrainerScreenState extends State<LineTrainerScreen> {
             }),
           ),
         ),
-        ChessBoard(
-          position: pos,
-          flipped: !line.white,
-          movableSide: userTurn ? userSide : null,
-          onMove: _onMove,
-          lastMove: last == null ? null : (last.from, last.to),
-          arrows: [?arrow],
-        ),
-        MoveStrip(labels: [for (final m in line.moves.take(idx)) ruSan(m.san)], current: idx - 1),
+        if (idx > 0) MoveStrip(labels: [for (final m in line.moves.take(idx)) ruSan(m.san)], current: idx - 1),
         InfoBox(message, color: msgColor),
         MastersPanel(sans: [for (final m in line.moves.take(idx)) m.san]),
         if (done)
           Padding(
             padding: const EdgeInsets.all(12),
-            child: Row(children: [
+            child: Wrap(alignment: WrapAlignment.spaceBetween, children: [
               OutlinedButton(onPressed: () => setState(_restart), child: const Text('Ещё раз')),
               const SizedBox(width: 8),
               if (learn)
@@ -384,17 +401,18 @@ class _ReviewSessionScreenState extends State<ReviewSessionScreen> {
       arrow = BoardArrow(m.from, m.to, lastCorrect ? const Color(0xCC15781B) : const Color(0xCC3692E7));
     }
     final src = c.src == 'games' ? 'Из ваших партий' : c.label;
-    return ListView(children: [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-        child: Text('${i + 1} из ${queue.length} · $src', style: const TextStyle(color: Palette.dim)),
-      ),
-      ChessBoard(
+    return BoardLayout(
+        board: ChessBoard(
         position: pos,
         flipped: side == Side.black,
         movableSide: answered == null ? side : null,
         onMove: _onMove,
         arrows: [?arrow],
+      ),
+        children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+        child: Text('${i + 1} из ${queue.length} · $src', style: const TextStyle(color: Palette.dim)),
       ),
       if (answered == null)
         InfoBox('Ход ${side == Side.white ? 'белых' : 'чёрных'}. Какой ход по вашему репертуару?')
@@ -511,8 +529,8 @@ class _AddOpeningScreenState extends State<AddOpeningScreen> {
 
   Widget _manual() {
     final pos = positions.last;
-    return ListView(children: [
-      ChessBoard(
+    return BoardLayout(
+        board: ChessBoard(
         position: pos,
         movableSide: pos.turn,
         onMove: (uci) {
@@ -524,10 +542,11 @@ class _AddOpeningScreenState extends State<AddOpeningScreen> {
           });
         },
       ),
+        children: [
       MoveStrip(labels: sans.map(ruSan).toList(), current: sans.length - 1),
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12),
-        child: Row(children: [
+        child: Wrap(alignment: WrapAlignment.spaceBetween, children: [
           OutlinedButton.icon(
             onPressed: sans.isEmpty
                 ? null
@@ -539,7 +558,6 @@ class _AddOpeningScreenState extends State<AddOpeningScreen> {
             icon: const Icon(Icons.undo),
             label: const Text('Назад'),
           ),
-          const Spacer(),
           if (sans.isNotEmpty)
             TextButton(
               onPressed: () async {

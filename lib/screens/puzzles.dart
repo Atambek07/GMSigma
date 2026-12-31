@@ -36,28 +36,34 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
   Widget build(BuildContext context) {
     final s = Store.instance;
     final db = AssetsDb.instance;
+    const themeIcons = {
+      'fork': Icons.call_split, 'pin': Icons.link, 'mateIn1': Icons.looks_one_outlined,
+      'mateIn2': Icons.looks_two_outlined, 'hangingPiece': Icons.warning_amber,
+      'skewer': Icons.trending_flat, 'discoveredAttack': Icons.open_in_full, 'backRankMate': Icons.view_week_outlined,
+    };
     final themes = puzzleThemesRu.keys.toList();
     return Scaffold(
       appBar: AppBar(title: const Text('Задачи')),
       body: db.puzzles.isEmpty
           ? const Center(child: CircularProgressIndicator())
-          : ListView(padding: const EdgeInsets.only(bottom: 24), children: [
+          : PageList(padding: const EdgeInsets.only(bottom: 24), children: [
               Padding(
-                padding: const EdgeInsets.all(16),
-                child: Text('Рейтинг в задачах: ${s.puzzleRating} · решено ${s.solvedPuzzles.length} из ${db.puzzles.length}',
-                    style: const TextStyle(color: Palette.dim)),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+                child: Card(child: Padding(padding: const EdgeInsets.all(18), child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Text('Ваш рейтинг', style: TextStyle(color: Palette.dim)),
+                    Text('${s.puzzleRating}', style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w800)),
+                    Text('Решено задач · ${s.solvedPuzzles.length}', style: const TextStyle(color: Palette.dim)),
+                    const SizedBox(height: 10),
+                    FilledButton.icon(icon: const Icon(Icons.shuffle), label: const Text('Решать по рейтингу'),
+                      onPressed: () => _open(PuzzleSession(null))),
+                  ]))),
               ),
               ListTile(
                 leading: const Icon(Icons.today),
                 title: const Text('Задача дня'),
                 subtitle: Text(s.dailySolvedDay == dayKey(DateTime.now()) ? 'Решена сегодня' : 'Не решена'),
                 onTap: () => _open(PuzzleSession.daily()),
-              ),
-              ListTile(
-                leading: const Icon(Icons.shuffle),
-                title: const Text('Все темы вперемешку'),
-                subtitle: const Text('Задачи под ваш рейтинг'),
-                onTap: () => _open(PuzzleSession(null)),
               ),
               ListTile(
                 leading: const Icon(Icons.person_search_outlined),
@@ -68,6 +74,7 @@ class _PuzzlesScreenState extends State<PuzzlesScreen> {
               const SectionLabel('ПО ТЕМАМ'),
               for (final t in themes)
                 ListTile(
+                  leading: Icon(themeIcons[t] ?? Icons.extension_outlined),
                   title: Text(puzzleThemesRu[t]!),
                   subtitle: Text(_themeLine(t)),
                   trailing: const Icon(Icons.chevron_right),
@@ -308,7 +315,16 @@ class _PuzzleScreenState extends State<PuzzleScreen> {
     final userTurn = !solved && !checking && positions.last.turn == userSide && step < puzzle.moves.length && step % 2 == 1;
     return Scaffold(
       appBar: AppBar(title: Text(title)),
-      body: ListView(children: [
+      body: BoardLayout(
+        board: ChessBoard(
+          position: positions.last,
+          flipped: userSide == Side.black,
+          movableSide: userTurn ? userSide : null,
+          onMove: _onMove,
+          lastMove: last,
+          arrows: [?arrow],
+        ),
+        children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
           child: Text(
@@ -318,14 +334,6 @@ class _PuzzleScreenState extends State<PuzzleScreen> {
             '${widget.session.daily ? '' : ' · сессия: +$sessionSolved / −$sessionFailed'}',
             style: const TextStyle(color: Palette.dim),
           ),
-        ),
-        ChessBoard(
-          position: positions.last,
-          flipped: userSide == Side.black,
-          movableSide: userTurn ? userSide : null,
-          onMove: _onMove,
-          lastMove: last,
-          arrows: [?arrow],
         ),
         InfoBox(message, color: msgColor),
         if (solved || failed)
