@@ -10,7 +10,9 @@ import '../logic.dart';
 import '../import.dart' show posKey, repertoireMoves;
 import '../store.dart';
 import '../ui.dart';
+import '../opening_tree.dart';
 import 'analysis_board.dart';
+import 'opening_tree.dart';
 
 Color _color(MoveClass c) => switch (c) {
   MoveClass.brilliant => const Color(0xFF36DFCC),
@@ -161,6 +163,27 @@ class _ReviewScreenState extends State<ReviewScreen> {
     }
   }
 
+  /// Где партия вышла из репертуара: открыть эту позицию в дереве и повторить вариант.
+  Widget? _deviation() {
+    final g = widget.game;
+    final d = firstDeviation(g, buildTree(Store.instance.allLines, g.userWhite));
+    if (d == null) return null;
+    final text = 'Ход ${d.ply ~/ 2 + 1}: в партии ${ruSan(d.played)}, по репертуару '
+        '${d.expected.map(ruSan).join(' или ')}. ${d.verdict}';
+    return ListTile(
+      leading: const Icon(Icons.account_tree_outlined, color: Palette.accent),
+      title: const Text('Выход из репертуара'),
+      subtitle: Text(text),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => OpeningTreeScreen(white: g.userWhite, startSans: g.sans.take(d.ply).toList(), note: text),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final r = review;
@@ -288,6 +311,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
             label: const Text('Переиграть ход'),
           ),
         if (r != null) _summary(r),
+        ?_deviation(),
         if (r != null)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),

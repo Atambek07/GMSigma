@@ -10,6 +10,7 @@ import '../data/repertoire.dart';
 import '../logic.dart';
 import '../store.dart';
 import '../ui.dart';
+import 'opening_tree.dart';
 
 /// Список дебютов и вариантов.
 class OpeningsScreen extends StatefulWidget {
@@ -34,6 +35,8 @@ class _OpeningsScreenState extends State<OpeningsScreen> {
     final due = store.dueCards().length;
     return Scaffold(
       appBar: AppBar(title: const Text('Дебюты'), actions: [
+        IconButton(tooltip: 'Дерево дебютов', icon: const Icon(Icons.account_tree_outlined),
+          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => OpeningTreeScreen(white: filter != 'Чёрные')))),
         IconButton(tooltip: 'Добавить дебют', icon: const Icon(Icons.add_rounded),
           onPressed: () async {
             final count = store.customLines.length;
