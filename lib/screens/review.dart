@@ -132,8 +132,9 @@ class _ReviewScreenState extends State<ReviewScreen> {
       n++;
     }
     await s.save();
-    if (mounted)
+    if (mounted) {
       toast(context, n == 0 ? 'Ошибок для тренировки нет' : 'Добавлено позиций в повторение: $n (первое — завтра)');
+    }
   }
 
   @override
@@ -340,6 +341,8 @@ class _ReviewScreenState extends State<ReviewScreen> {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, update) => Dialog(
+          insetPadding: const EdgeInsets.all(12),
+          constraints: BoxConstraints(maxWidth: math.max(220.0, MediaQuery.sizeOf(context).height - 145)),
           child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -493,8 +496,9 @@ class _GraphPainter extends CustomPainter {
     );
     for (var i = 0; i < review.length; i++) {
       final c = _color(review[i].cls);
-      if (review[i].cls != MoveClass.good)
+      if (review[i].cls != MoveClass.good) {
         canvas.drawCircle(Offset((i + 1) * w, y(review[i].evalWhite)), 3, Paint()..color = c);
+      }
     }
     if (current >= 0) {
       final x = (current + 1) * w;
